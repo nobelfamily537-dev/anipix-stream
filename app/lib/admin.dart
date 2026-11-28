@@ -589,18 +589,58 @@ class _PlaylistsTabState extends State<_PlaylistsTab> with AutomaticKeepAliveCli
   Future<void> Function(void Function(Map<String, dynamic>), String) get onPublish => widget.onPublish;
 
   @override
+  void didUpdateWidget(covariant _PlaylistsTab old) {
+    super.didUpdateWidget(old);
+    _syncFromLib();
+  }
+
+  void _syncFromLib() {
+    final ids = widget.lib.playlists.map((e) => e.id).toList();
+    final mine = _list.map((e) => e.id).toList();
+    if (ids.length != mine.length || !_sameList(ids, mine)) {
+      _list = List<Playlist>.from(widget.lib.playlists);
+    }
+  }
+
+  bool _sameList(List<String> a, List<String> b) {
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  @override
   Widget build(BuildContext context) {
     super.build(context);
-    if (_list.length != lib.playlists.length) _list = List<Playlist>.from(lib.playlists);
+    _syncFromLib();
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: kBrand,
-        foregroundColor: Colors.black,
-        onPressed: () => _edit(context, null),
-        icon: const Icon(Icons.add, size: 18),
-        label: const Text('New playlist', style: TextStyle(fontWeight: FontWeight.w800)),
+      floatingActionButton: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FloatingActionButton.small(
+            heroTag: 'plref',
+            backgroundColor: kSurface2,
+            foregroundColor: kText,
+            onPressed: () async {
+              await LibScope.of(context).reload();
+              if (mounted) {
+                setState(() => _list = List<Playlist>.from(widget.lib.playlists));
+              }
+            },
+            child: const Icon(Icons.refresh, size: 18),
+          ),
+          const SizedBox(width: 10),
+          FloatingActionButton.extended(
+            heroTag: 'plnew',
+            backgroundColor: kBrand,
+            foregroundColor: Colors.black,
+            onPressed: () => _edit(context, null),
+            icon: const Icon(Icons.add, size: 18),
+            label: const Text('New playlist', style: TextStyle(fontWeight: FontWeight.w800)),
+          ),
+        ],
       ),
       body: ReorderableListView.builder(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 90),
