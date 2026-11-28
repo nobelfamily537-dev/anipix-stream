@@ -1325,7 +1325,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     super.dispose();
   }
 
-  Future<void> _downloadEpisode(EpDownload d) async {
+  Future<void> _downloadEpisode(EpSource d) async {
     final uri = Uri.parse(d.url);
     var ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!ok) ok = await launchUrl(uri, mode: LaunchMode.platformDefault);
