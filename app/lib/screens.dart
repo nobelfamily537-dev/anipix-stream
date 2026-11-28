@@ -1325,6 +1325,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
     super.dispose();
   }
 
+  Future<void> _downloadEpisode(EpDownload d) async {
+    final uri = Uri.parse(d.url);
+    var ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!ok) ok = await launchUrl(uri, mode: LaunchMode.platformDefault);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not open ${d.q} download link'), duration: const Duration(seconds: 3)),
+      );
+    }
+  }
+
   Future<void> _reportEpisode(BuildContext context) async {
     final note = TextEditingController();
     final send = await showDialog<bool>(
@@ -1660,14 +1671,28 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     runSpacing: 8,
                     children: [
                       for (final d in ep.downloads)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                          decoration: BoxDecoration(
-                            color: kSurface2,
-                            borderRadius: BorderRadius.circular(7),
-                            border: Border.all(color: kLine),
+                        GestureDetector(
+                          onTap: () => _downloadEpisode(d),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: kBrand.withOpacity(0.12),
+                              borderRadius: BorderRadius.circular(7),
+                              border: Border.all(color: kBrand.withOpacity(0.5)),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.download, size: 14, color: kBrand),
+                                const SizedBox(width: 6),
+                                Text('${d.q} · MP4',
+                                    style: const TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: kBrand)),
+                              ],
+                            ),
                           ),
-                          child: Text('${d.q} · MP4', style: const TextStyle(fontSize: 11.5, color: kMuted)),
                         ),
                     ],
                   ),
