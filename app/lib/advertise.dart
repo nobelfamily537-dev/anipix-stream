@@ -217,6 +217,30 @@ class _AdvertiseScreenState extends State<AdvertiseScreen> {
                 style: const TextStyle(fontSize: 11.5, color: kBrand, fontWeight: FontWeight.w700)),
           ],
 
+          const SizedBox(height: 10),
+          GestureDetector(
+            onTap: () => launchUrl(Uri.parse(kAdvertiseTelegram), mode: LaunchMode.externalApplication),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: kBrand.withOpacity(0.10),
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(color: kBrand.withOpacity(0.45)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.telegram, size: 16, color: kBrand),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text('For advertisement contact @lovelyanime_admin',
+                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: kBrand)),
+                  ),
+                  const Icon(Icons.chevron_right, size: 16, color: kBrand),
+                ],
+              ),
+            ),
+          ),
+
           /* ---------- 3. pay ---------- */
           const SizedBox(height: 20),
           _step('3', 'Payment karo'),
