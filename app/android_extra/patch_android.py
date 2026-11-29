@@ -10,6 +10,8 @@ import sys
 
 BASE = 'app/android/app'
 STARTAPP_ID = '210979717'
+# ads are off in the app right now — flip to True to ship Start.io again
+STARTAPP_ENABLED = True
 STARTAPP_SDK = '5.5.0'
 
 
@@ -46,7 +48,7 @@ def patch_gradle():
     s = re.sub(r'compileSdkVersion\s+flutter\.compileSdkVersion', 'compileSdkVersion 36', s)
     s = re.sub(r'minSdkVersion\s+flutter\.minSdkVersion', 'minSdkVersion 23', s)
 
-    if 'inapp-sdk' not in s:
+    if STARTAPP_ENABLED and 'inapp-sdk' not in s:
         dep = ('    implementation("com.startapp:inapp-sdk:%s")' % STARTAPP_SDK
                if path.endswith('.kts')
                else "    implementation 'com.startapp:inapp-sdk:%s'" % STARTAPP_SDK)
