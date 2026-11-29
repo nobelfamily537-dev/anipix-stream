@@ -1,7 +1,7 @@
 name: anipix_stream
 description: AniPix Stream — anime streaming app
 publish_to: 'none'
-version: 3.9.8+54
+version: 3.9.9+55
 
 environment:
   sdk: '>=3.3.0 <4.0.0'
