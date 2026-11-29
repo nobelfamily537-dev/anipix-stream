@@ -5,6 +5,10 @@ import 'models.dart';
 /// Where the published library lives. Change this if the site moves.
 const String kBaseUrl = 'https://anipix-stream.animeloverclipedits.workers.dev';
 
+/// CDN mirror of the library file — refreshes within seconds of a publish.
+const String kJsDelivr =
+    'https://cdn.jsdelivr.net/gh/nobelfamily537-dev/anipix-stream@main/library.json';
+
 /// Content lives in the GitHub repo — this is the source of truth.
 const String kGitHubRaw =
     'https://raw.githubusercontent.com/nobelfamily537-dev/anipix-stream/main/library.json';
@@ -19,7 +23,7 @@ const String kShareText =
     '💬 Join our Telegram: https://t.me/Anipix_stream';
 
 /// Shown in the app so you can tell which build is installed.
-const String kAppVersion = '4.0.0';
+const String kAppVersion = '4.0.1';
 
 class Api {
   /// Live (approved) direct-sold ads shown in the app.
@@ -111,8 +115,9 @@ class Api {
   /// from the admin panel) and falls back to the static file in the repo.
   static Future<Library> fetchLibrary() async {
     final sources = <String>[
+      kJsDelivr,                 // purges on every push, fastest to update
+      '$kBaseUrl/api/library',   // worker -> GitHub API, always fresh
       kGitHubRaw,
-      '$kBaseUrl/.netlify/functions/library',
       '$kBaseUrl/library.json',
     ];
     Object? lastError;
