@@ -910,6 +910,17 @@ export default {
       const body = await res.text();
       return json(JSON.stringify({ ok: res.ok, chat, telegram: body.slice(0, 500) }));
     }
+    if (url.pathname === '/app-ads.txt') {
+      try {
+        const r = await fetch(`https://raw.githubusercontent.com/${REPO}/${BRANCH}/app-ads.txt?t=${Date.now()}`);
+        if (r.ok) {
+          return new Response(await r.text(), {
+            headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=600' },
+          });
+        }
+      } catch (e) { /* fall through */ }
+      return new Response('', { status: 404 });
+    }
     if (url.pathname === '/api/ads') return handleAds(request, env, url);
     if (url.pathname === '/api/post/delete') return handlePostDelete(request, env);
     if (url.pathname === '/api/post') return handlePosts(request, env, url);
