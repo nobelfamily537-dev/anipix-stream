@@ -493,6 +493,8 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
     if (err.isEmpty) {
       await AdminService.saveKey(_key.text.trim());
       _say(doneMsg, ok: true);
+      final raw = Api.lastRaw;
+      if (raw != null) LibScope.of(context).applyRaw(raw);
       await LibScope.of(context).reload();
     } else {
       _say(err);
