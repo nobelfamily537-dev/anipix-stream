@@ -1186,9 +1186,14 @@ class _EpisodesTabState extends State<_EpisodesTab> with AutomaticKeepAliveClien
   Widget build(BuildContext context) {
     super.build(context);
     final playlists = widget.lib.playlists;
-    if (_pid == null && playlists.isNotEmpty) _pid = playlists.first.id;
+    if (playlists.isNotEmpty &&
+        (_pid == null || !playlists.any((p) => p.id == _pid))) {
+      _pid = playlists.first.id;
+    }
     final episodes = _pid == null ? <Episode>[] : widget.lib.episodesOf(_pid!);
-    final seasons = <int>{1, for (final e in episodes) e.season};
+    /* the season you just typed must stay in the list, even before any
+       episode exists in it */
+    final seasons = <int>{1, _season, for (final e in episodes) e.season};
 
     /* finish any upload whose episode is the one on screen right now */
     if (_tasks.isNotEmpty) {
