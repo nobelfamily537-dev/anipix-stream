@@ -706,6 +706,10 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
   void initState() {
     super.initState();
     Ads.interstitial(); /* playlist opened */
+    /* always open with the latest library so a new season/episode shows */
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) LibScope.of(context).reload();
+    });
   }
 
   @override
