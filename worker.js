@@ -186,6 +186,11 @@ async function handleLibrary(request, env) {
         if (fresh.length) await notifyTelegram(env, next, fresh);
       } catch (e) { /* never block a publish */ }
 
+      /* keep the jsDelivr mirror fresh */
+      try {
+        fetch(`https://purge.jsdelivr.net/gh/${REPO}@${BRANCH}/library.json`).catch(() => {});
+      } catch (e) { /* ignore */ }
+
       const out = await put.json();
       return json(JSON.stringify({
         ok: true,
