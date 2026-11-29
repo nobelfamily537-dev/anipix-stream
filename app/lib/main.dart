@@ -63,6 +63,13 @@ class _AniPixAppState extends State<AniPixApp> {
 
   final GlobalKey<NavigatorState> _navKey = GlobalKey<NavigatorState>();
 
+  /// Applies the JSON we just published so the UI is correct instantly.
+  void _applyRaw(Map<String, dynamic> raw) {
+    try {
+      setState(() => _library = Library.fromJson(raw));
+    } catch (_) {}
+  }
+
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -104,6 +111,7 @@ class _AniPixAppState extends State<AniPixApp> {
       loading: _loading,
       error: _error,
       reload: _load,
+      applyRaw: _applyRaw,
       child: MaterialApp(
         navigatorKey: _navKey,
         title: 'AniPix Stream',
