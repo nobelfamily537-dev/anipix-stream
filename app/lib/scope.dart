@@ -7,6 +7,7 @@ class LibScope extends InheritedWidget {
   final bool loading;
   final String? error;
   final Future<void> Function() reload;
+  final void Function(Map<String, dynamic> raw) applyRaw;
 
   const LibScope({
     super.key,
@@ -14,6 +15,7 @@ class LibScope extends InheritedWidget {
     required this.loading,
     required this.error,
     required this.reload,
+    required this.applyRaw,
     required super.child,
   });
 
