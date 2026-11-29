@@ -23,7 +23,7 @@ const String kShareText =
     '💬 Join our Telegram: https://t.me/Anipix_stream';
 
 /// Shown in the app so you can tell which build is installed.
-const String kAppVersion = '4.0.3';
+const String kAppVersion = '4.0.4';
 
 class Api {
   /// Live (approved) direct-sold ads shown in the app.
@@ -115,8 +115,8 @@ class Api {
   /// from the admin panel) and falls back to the static file in the repo.
   static Future<Library> fetchLibrary() async {
     final sources = <String>[
-      kJsDelivr,                 // purges on every push, fastest to update
       '$kBaseUrl/api/library',   // worker -> GitHub API, always fresh
+      kJsDelivr,                 // CDN mirror (purged on every publish)
       kGitHubRaw,
       '$kBaseUrl/library.json',
     ];
