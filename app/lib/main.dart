@@ -72,7 +72,8 @@ class _AniPixAppState extends State<AniPixApp> {
 
   Future<void> _load() async {
     setState(() {
-      _loading = true;
+      /* only show the splash on the very first load — reloads stay silent */
+      if (_library == null) _loading = true;
       _error = null;
     });
     try {
