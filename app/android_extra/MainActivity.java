@@ -38,6 +38,9 @@ import io.flutter.plugin.platform.PlatformViewFactory;
  */
 public class MainActivity extends FlutterActivity {
 
+    /* ads are switched off in the app right now; flip to true to bring Start.io back */
+    static final boolean ADS_ON = false;
+
     private static final String CHANNEL = "anipix/ads";
 
     private MethodChannel adsChannel;
@@ -46,7 +49,9 @@ public class MainActivity extends FlutterActivity {
     protected void onCreate(Bundle savedInstanceState) {
         /* Skip Start.io's GDPR consent popup: we report consent ourselves. */
         try {
-            StartAppSDK.setUserConsent(this, "pas", System.currentTimeMillis(), true);
+            if (ADS_ON) {
+                StartAppSDK.setUserConsent(this, "pas", System.currentTimeMillis(), true);
+            }
         } catch (Throwable ignored) {
         }
         super.onCreate(savedInstanceState);
@@ -125,6 +130,10 @@ public class MainActivity extends FlutterActivity {
     }
 
     private void showFullScreen(final StartAppAd.AdMode mode, final MethodChannel.Result result) {
+        if (!ADS_ON) {
+            result.success(false);
+            return;
+        }
         try {
             final StartAppAd ad = new StartAppAd(this);
             ad.loadAd(mode, new AdEventListener() {
@@ -226,6 +235,18 @@ public class MainActivity extends FlutterActivity {
         @NonNull
         @Override
         public PlatformView create(@NonNull Context context, int id, Object args) {
+            if (!ADS_ON) {
+                return new PlatformView() {
+                    @NonNull
+                    @Override
+                    public android.view.View getView() {
+                        return new android.view.View(context);
+                    }
+                    @Override
+                    public void dispose() {
+                    }
+                };
+            }
             return new BannerView(context);
         }
     }
