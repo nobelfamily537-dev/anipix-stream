@@ -3,12 +3,16 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+/// Ads master switch. Set to true to turn Start.io ads back on.
+const bool kAdsEnabled = false;
+
 /// Start.io ads — the Android side implements the channel.
 class Ads {
   static const MethodChannel _ch = MethodChannel('anipix/ads');
 
   /// Full screen ad when opening a playlist.
   static Future<bool> interstitial() async {
+    if (!kAdsEnabled) return false;
     if (!Platform.isAndroid) return false;
     try {
       return await _ch.invokeMethod<bool>('interstitial') ?? false;
@@ -29,6 +33,7 @@ class Ads {
 
   /// Rewarded video when an episode is opened.
   static Future<bool> rewarded() async {
+    if (!kAdsEnabled) return false;
     if (!Platform.isAndroid) return false;
     try {
       return await _ch.invokeMethod<bool>('rewarded') ?? false;
@@ -45,6 +50,7 @@ class StartioBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!kAdsEnabled) return const SizedBox.shrink();
     if (!Platform.isAndroid) return const SizedBox.shrink();
     return Container(
       height: height,
