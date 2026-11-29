@@ -1219,8 +1219,15 @@ class _EpisodesTabState extends State<_EpisodesTab> with AutomaticKeepAliveClien
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
       children: [
-        const Text('Playlist',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kMuted)),
+        Row(
+          children: [
+            const Text('Playlist',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kMuted)),
+            const Spacer(),
+            Text('${episodes.length} episodes loaded',
+                style: const TextStyle(fontSize: 10.5, color: kMuted)),
+          ],
+        ),
         const SizedBox(height: 6),
         _dropdown<String>(
           value: _pid,
