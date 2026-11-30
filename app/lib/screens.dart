@@ -973,6 +973,15 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
 
   void _pickSeason(BuildContext context, List<int> seasons, int active) {
     if (seasons.isEmpty) return;
+    final lib = LibScope.of(context).library;
+    final eps = lib?.episodesOf(widget.playlistId) ?? const <Episode>[];
+    Playlist? playlist;
+    for (final p in lib?.playlists ?? const <Playlist>[]) {
+      if (p.id == widget.playlistId) {
+        playlist = p;
+        break;
+      }
+    }
     showModalBottomSheet(
       context: context,
       backgroundColor: kSurface,
@@ -1018,15 +1027,15 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                             ],
                           ),
                           const Spacer(),
-                          if ((lib.seasonInfo(playlist.id, s)?.rating ?? 0) > 0)
-                            Text('★ ${lib.seasonInfo(playlist.id, s)!.rating.toStringAsFixed(1)}',
+                          if ((lib?.seasonInfo(playlist?.id ?? '', s)?.rating ?? 0) > 0)
+                            Text('★ ${lib!.seasonInfo(playlist?.id ?? '', s)!.rating.toStringAsFixed(1)}',
                                 style: const TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w800,
                                     color: Color(0xFFFFD166))),
-                          if ((lib.seasonInfo(playlist.id, s)?.year ?? 0) > 0) ...[
+                          if ((lib?.seasonInfo(playlist?.id ?? '', s)?.year ?? 0) > 0) ...[
                             const SizedBox(width: 8),
-                            Text('${lib.seasonInfo(playlist.id, s)!.year}',
+                            Text('${lib!.seasonInfo(playlist?.id ?? '', s)!.year}',
                                 style: const TextStyle(fontSize: 11, color: kMuted)),
                           ],
                         ],
