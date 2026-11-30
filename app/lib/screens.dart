@@ -1571,6 +1571,47 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   ),
                 ),
 
+                /* season switcher (only when there is more than one) */
+                if (<int>{for (final x in widget.episodes) x.season}.length > 1) ...[
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    height: 36,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      children: [
+                        for (final sn in (<int>{for (final x in widget.episodes) x.season}.toList()..sort()))
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: GestureDetector(
+                              onTap: () {
+                                final idx = widget.episodes
+                                    .indexWhere((x) => x.season == sn);
+                                if (idx >= 0) _goTo(idx);
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: sn == ep.season ? kBrand : kSurface2,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                      color: sn == ep.season ? kBrand : kLine),
+                                ),
+                                child: Text(
+                                  'Season $sn',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                    color: sn == ep.season ? Colors.black : kText,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+
                 /* quick episode switcher, Moviebox style */
                 if (widget.episodes.any((x) => x.season == ep.season)) ...[
                   const SizedBox(height: 14),
