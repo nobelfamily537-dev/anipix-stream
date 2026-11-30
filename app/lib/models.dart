@@ -110,6 +110,33 @@ class Playlist {
   }
 }
 
+class SeasonInfo {
+  final String id;
+  final String playlistId;
+  final int number;
+  final String name;
+  final int year;
+  final double rating;
+
+  const SeasonInfo({
+    required this.id,
+    required this.playlistId,
+    required this.number,
+    this.name = '',
+    this.year = 0,
+    this.rating = 0,
+  });
+
+  factory SeasonInfo.fromJson(Map<String, dynamic> j) => SeasonInfo(
+        id: (j['id'] ?? '').toString(),
+        playlistId: (j['playlistId'] ?? '').toString(),
+        number: (j['number'] as num?)?.toInt() ?? 1,
+        name: (j['name'] ?? '').toString(),
+        year: (j['year'] as num?)?.toInt() ?? 0,
+        rating: (j['rating'] as num?)?.toDouble() ?? 0,
+      );
+}
+
 class HomeSection {
   final String title;
   final String source;
@@ -235,12 +262,14 @@ class Library {
   final int version;
   final List<Playlist> playlists;
   final List<Episode> episodes;
+  final List<SeasonInfo> seasons;
   final HomeLayout home;
 
   const Library({
     required this.version,
     required this.playlists,
     required this.episodes,
+    this.seasons = const [],
     this.home = HomeLayout.fallback,
   });
 
@@ -250,7 +279,11 @@ class Library {
             .whereType<Map>()
             .map((e) => Playlist.fromJson(Map<String, dynamic>.from(e)))
             .toList(),
-        episodes: ((j['episodes'] as List?) ?? const [])
+        seasons: ((j['seasons'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => SeasonInfo.fromJson(Map<String, dynamic>.from(e)))
+          .toList(),
+      episodes: ((j['episodes'] as List?) ?? const [])
             .whereType<Map>()
             .map((e) => Episode.fromJson(Map<String, dynamic>.from(e)))
             .toList(),
@@ -258,6 +291,13 @@ class Library {
             ? HomeLayout.fromJson(Map<String, dynamic>.from(j['home'] as Map))
             : HomeLayout.fallback,
       );
+
+  SeasonInfo? seasonInfo(String playlistId, int number) {
+    for (final s in seasons) {
+      if (s.playlistId == playlistId && s.number == number) return s;
+    }
+    return null;
+  }
 
   List<Episode> episodesOf(String playlistId) {
     final list = episodes.where((e) => e.playlistId == playlistId).toList()
