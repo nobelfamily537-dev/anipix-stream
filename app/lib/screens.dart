@@ -1329,6 +1329,55 @@ class _PlayerScreenState extends State<PlayerScreen> {
     super.dispose();
   }
 
+  void _pickSeasonSheet(int current) {
+    final seasons = <int>{for (final x in widget.episodes) x.season}.toList()..sort();
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: kSurface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('${seasons.length} seasons',
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 12),
+              for (final sn in seasons)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: GestureDetector(
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      final idx = widget.episodes.indexWhere((x) => x.season == sn);
+                      if (idx >= 0) _goTo(idx);
+                    },
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: sn == current ? kBrand.withOpacity(0.18) : kSurface2,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: sn == current ? kBrand : kLine),
+                      ),
+                      child: Text('Season ${sn.toString().padLeft(2, '0')}',
+                          style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                              color: sn == current ? kBrand : kText)),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _downloadEpisode(EpSource d) async {
     final uri = Uri.parse(d.url);
     var ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -1571,43 +1620,27 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   ),
                 ),
 
-                /* season switcher (only when there is more than one) */
+                /* season picker — same style as the playlist page */
                 if (<int>{for (final x in widget.episodes) x.season}.length > 1) ...[
                   const SizedBox(height: 14),
-                  SizedBox(
-                    height: 36,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      children: [
-                        for (final sn in (<int>{for (final x in widget.episodes) x.season}.toList()..sort()))
-                          Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: GestureDetector(
-                              onTap: () {
-                                final idx = widget.episodes
-                                    .indexWhere((x) => x.season == sn);
-                                if (idx >= 0) _goTo(idx);
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                decoration: BoxDecoration(
-                                  color: sn == ep.season ? kBrand : kSurface2,
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                      color: sn == ep.season ? kBrand : kLine),
-                                ),
-                                child: Text(
-                                  'Season $sn',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w800,
-                                    color: sn == ep.season ? Colors.black : kText,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
+                  GestureDetector(
+                    onTap: () => _pickSeasonSheet(ep.season),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: kSurface2,
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(color: kLine),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('Season ${ep.season.toString().padLeft(2, '0')}',
+                              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
+                          const SizedBox(width: 8),
+                          const Icon(Icons.keyboard_arrow_down, size: 17, color: kMuted),
+                        ],
+                      ),
                     ),
                   ),
                 ],
