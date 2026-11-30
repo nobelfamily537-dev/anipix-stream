@@ -987,21 +987,53 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
               Text('${seasons.length} seasons',
                   style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
               const SizedBox(height: 14),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  for (final s in seasons)
-                    _SheetTile(
-                      label: 'Season ${s.toString().padLeft(2, '0')}',
-                      on: s == active,
-                      onTap: () {
-                        setState(() => _season = s);
-                        Navigator.of(context).pop();
-                      },
+              for (final s in seasons)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: GestureDetector(
+                    onTap: () {
+                      setState(() => _season = s);
+                      Navigator.of(context).pop();
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 14),
+                      decoration: BoxDecoration(
+                        color: s == active ? kBrand.withOpacity(0.18) : kSurface2,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: s == active ? kBrand : kLine),
+                      ),
+                      child: Row(
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Season ${s.toString().padLeft(2, '0')}',
+                                  style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800,
+                                      color: s == active ? kBrand : kText)),
+                              const SizedBox(height: 2),
+                              Text('${eps.where((e) => e.season == s).length} episodes',
+                                  style: const TextStyle(fontSize: 9.5, color: kMuted)),
+                            ],
+                          ),
+                          const Spacer(),
+                          if ((lib.seasonInfo(playlist.id, s)?.rating ?? 0) > 0)
+                            Text('★ ${lib.seasonInfo(playlist.id, s)!.rating.toStringAsFixed(1)}',
+                                style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFFFFD166))),
+                          if ((lib.seasonInfo(playlist.id, s)?.year ?? 0) > 0) ...[
+                            const SizedBox(width: 8),
+                            Text('${lib.seasonInfo(playlist.id, s)!.year}',
+                                style: const TextStyle(fontSize: 11, color: kMuted)),
+                          ],
+                        ],
+                      ),
                     ),
-                ],
-              ),
+                  ),
+                ),
             ],
           ),
         ),
@@ -1329,6 +1361,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     super.dispose();
   }
 
+  SeasonInfo? _seasonMeta(int n) {
+    final lib = LibScope.of(context).library;
+    return lib?.seasonInfo(widget.playlist.id, n);
+  }
+
   void _pickSeasonSheet(int current) {
     final seasons = <int>{for (final x in widget.episodes) x.season}.toList()..sort();
     showModalBottomSheet<void>(
@@ -1356,18 +1393,42 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     },
                     child: Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 14),
                       decoration: BoxDecoration(
                         color: sn == current ? kBrand.withOpacity(0.18) : kSurface2,
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(color: sn == current ? kBrand : kLine),
                       ),
-                      child: Text('Season ${sn.toString().padLeft(2, '0')}',
-                          style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w800,
-                              color: sn == current ? kBrand : kText)),
+                      child: Row(
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Season ${sn.toString().padLeft(2, '0')}',
+                                  style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800,
+                                      color: sn == current ? kBrand : kText)),
+                              const SizedBox(height: 2),
+                              Text(
+                                  '${widget.episodes.where((x) => x.season == sn).length} episodes',
+                                  style: const TextStyle(fontSize: 9.5, color: kMuted)),
+                            ],
+                          ),
+                          const Spacer(),
+                          if ((_seasonMeta(sn)?.rating ?? 0) > 0)
+                            Text('★ ${_seasonMeta(sn)!.rating.toStringAsFixed(1)}',
+                                style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFFFFD166))),
+                          if ((_seasonMeta(sn)?.year ?? 0) > 0) ...[
+                            const SizedBox(width: 8),
+                            Text('${_seasonMeta(sn)!.year}',
+                                style: const TextStyle(fontSize: 11, color: kMuted)),
+                          ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
