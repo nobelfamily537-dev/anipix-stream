@@ -937,6 +937,8 @@ class _EpisodesTabState extends State<_EpisodesTab> with AutomaticKeepAliveClien
   final _w720 = TextEditingController();
   final _d480 = TextEditingController();
   final _d720 = TextEditingController();
+  final _sYear = TextEditingController();
+  final _sRating = TextEditingController();
 
   List<UfoAccount> _accounts = [];
   int _accIdx = 0;
@@ -946,8 +948,16 @@ class _EpisodesTabState extends State<_EpisodesTab> with AutomaticKeepAliveClien
   Map<String, int> _views = {};
 
   @override
+  bool _metaLoaded = false;
+
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_metaLoaded) {
+        _metaLoaded = true;
+        _syncSeasonMeta();
+      }
+    });
     UfoloadService.accounts().then((list) {
       if (mounted) setState(() => _accounts = list);
     });
@@ -978,6 +988,15 @@ class _EpisodesTabState extends State<_EpisodesTab> with AutomaticKeepAliveClien
     _d480.dispose();
     _d720.dispose();
     super.dispose();
+  }
+
+  void _syncSeasonMeta() {
+    final pid = _pid;
+    if (pid == null) return;
+    final info = widget.lib.seasonInfo(pid, _season);
+    _sYear.text = (info == null || info.year == 0) ? '' : info.year.toString();
+    _sRating.text =
+        (info == null || info.rating == 0) ? '' : info.rating.toStringAsFixed(1);
   }
 
   void _syncFromExisting() {
@@ -1176,6 +1195,30 @@ class _EpisodesTabState extends State<_EpisodesTab> with AutomaticKeepAliveClien
               (x['playlistId'] == pid && x['season'] == _season && x['n'] == n)));
       es.add(ep);
       raw['episodes'] = es;
+
+      /* keep a year + rating per season */
+      final yr = int.tryParse(_sYear.text.trim()) ?? 0;
+      final rt = double.tryParse(_sRating.text.trim()) ?? 0;
+      final ss = List<dynamic>.from(raw['seasons'] ?? const []);
+      final idx = ss.indexWhere(
+          (x) => x is Map && x['playlistId'] == pid && x['number'] == _season);
+      if (idx >= 0) {
+        final m = Map<String, dynamic>.from(ss[idx] as Map);
+        m['year'] = yr;
+        m['rating'] = rt;
+        ss[idx] = m;
+      } else {
+        ss.add({
+          'id': 's${DateTime.now().millisecondsSinceEpoch}',
+          'playlistId': pid,
+          'number': _season,
+          'name': '',
+          'year': yr,
+          'rating': rt,
+          'createdAt': DateTime.now().millisecondsSinceEpoch,
+        });
+      }
+      raw['seasons'] = ss;
     }, _editingId == null ? 'Episode published.' : 'Episode updated.');
 
     setState(() => _info = null);
@@ -1242,6 +1285,7 @@ class _EpisodesTabState extends State<_EpisodesTab> with AutomaticKeepAliveClien
               _pid = v;
               _editingId = null;
             });
+            _syncSeasonMeta();
             _syncFromExisting();
           },
         ),
@@ -1286,11 +1330,13 @@ class _EpisodesTabState extends State<_EpisodesTab> with AutomaticKeepAliveClien
                         );
                         if (n != null) {
                           setState(() => _season = n);
+                          _syncSeasonMeta();
                           _syncFromExisting();
                         }
                         return;
                       }
                       setState(() => _season = v ?? 1);
+                      _syncSeasonMeta();
                       _syncFromExisting();
                     },
                   ),
@@ -1417,6 +1463,49 @@ class _EpisodesTabState extends State<_EpisodesTab> with AutomaticKeepAliveClien
             ),
           ),
         ],
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: kBrand.withOpacity(0.07),
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(color: kBrand.withOpacity(0.35)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Season ${_season.toString().padLeft(2, '0')} details',
+                  style: const TextStyle(
+                      fontSize: 11.5, fontWeight: FontWeight.w800, color: kBrand)),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _sYear,
+                      keyboardType: TextInputType.number,
+                      style: const TextStyle(fontSize: 13),
+                      decoration: const InputDecoration(labelText: 'Year', isDense: true),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  SizedBox(
+                    width: 110,
+                    child: TextField(
+                      controller: _sRating,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      style: const TextStyle(fontSize: 13),
+                      decoration: const InputDecoration(labelText: 'Rating', isDense: true),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              const Text('Season banate waqt yahi do field — har season ka apna year/rating.',
+                  style: TextStyle(fontSize: 9.5, color: kMuted, height: 1.4)),
+            ],
+          ),
+        ),
         const SizedBox(height: 18),
         const Text('Watch links', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
         const SizedBox(height: 4),
