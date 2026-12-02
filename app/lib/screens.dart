@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -11,6 +12,7 @@ import 'admin.dart';
 import 'advertise.dart';
 import 'api.dart';
 import 'firebase_service.dart';
+import 'media.dart';
 import 'models.dart';
 import 'scope.dart';
 import 'store.dart';
@@ -2410,6 +2412,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ),
           ListTile(
+            leading: const Icon(Icons.video_library_outlined, color: kMuted, size: 20),
+            title: const Text('My Videos', style: TextStyle(fontSize: 13.5)),
+            subtitle: const Text('Phone ki videos app mein chalao', style: TextStyle(fontSize: 11, color: kMuted)),
+            trailing: const Icon(Icons.chevron_right, color: kMuted, size: 18),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const MyVideosScreen()),
+            ),
+          ),
+          ListTile(
             leading: const Icon(Icons.campaign_outlined, color: kMuted, size: 20),
             title: const Text('Advertise with us', style: TextStyle(fontSize: 13.5)),
             subtitle: const Text('Apna banner app par lagwao', style: TextStyle(fontSize: 11, color: kMuted)),
@@ -2463,6 +2474,274 @@ class _ProfileScreenState extends State<ProfileScreen> {
 }
 
 /* --------------------------------------------------------------- support */
+
+class MyVideosScreen extends StatefulWidget {
+  const MyVideosScreen({super.key});
+
+  @override
+  State<MyVideosScreen> createState() => _MyVideosScreenState();
+}
+
+class _MyVideosScreenState extends State<MyVideosScreen> {
+  List<LocalVideo> _all = [];
+  bool _busy = true;
+  bool _denied = false;
+  String? _folder;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _busy = true;
+      _denied = false;
+    });
+    final ok = await MediaService.ensurePermission();
+    if (!ok) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _denied = true;
+        });
+      }
+      return;
+    }
+    final list = await MediaService.listVideos();
+    if (!mounted) return;
+    setState(() {
+      _all = list;
+      _busy = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final folders = <String>{for (final v in _all) v.folder}.toList()..sort();
+    final list = _folder == null ? _all : _all.where((v) => v.folder == _folder).toList();
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('My Videos'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: Center(
+              child: Text('${_all.length} videos',
+                  style: const TextStyle(fontSize: 11, color: kMuted)),
+            ),
+          ),
+        ],
+      ),
+      body: _busy
+          ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
+          : _denied
+              ? const EmptyState(
+                  icon: Icons.folder_off_outlined,
+                  title: 'Permission chahiye',
+                  message: 'Videos dikhane ke liye "Allow" dabao — kuch upload nahi hota.',
+                )
+              : _all.isEmpty
+                  ? const EmptyState(
+                      icon: Icons.videocam_off_outlined,
+                      title: 'Koi video nahi mili',
+                      message: 'Phone mein video files nahi hain.',
+                    )
+                  : Column(
+                      children: [
+                        if (folders.length > 1)
+                          SizedBox(
+                            height: 40,
+                            child: ListView(
+                              scrollDirection: Axis.horizontal,
+                              padding: const EdgeInsets.symmetric(horizontal: 14),
+                              children: [
+                                _chip('All', _folder == null, () => setState(() => _folder = null)),
+                                for (final f in folders)
+                                  _chip(f, _folder == f,
+                                      () => setState(() => _folder = _folder == f ? null : f)),
+                              ],
+                            ),
+                          ),
+                        Expanded(
+                          child: ListView.builder(
+                            padding: const EdgeInsets.fromLTRB(12, 6, 12, 24),
+                            itemCount: list.length,
+                            itemBuilder: (context, i) {
+                              final v = list[i];
+                              return InkWell(
+                                onTap: () => Navigator.of(context).push(
+                                  MaterialPageRoute(builder: (_) => LocalPlayerScreen(video: v)),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 7),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 96,
+                                        height: 56,
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(8),
+                                          gradient: const LinearGradient(
+                                            colors: [Color(0xFF2A3550), Color(0xFF40304F)],
+                                          ),
+                                        ),
+                                        child: const Icon(Icons.play_circle_fill,
+                                            color: kBrand, size: 26),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(v.name,
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                    fontSize: 12, fontWeight: FontWeight.w700)),
+                                            const SizedBox(height: 3),
+                                            Text('${v.folder} · ${v.sizeLabel} · ${v.durationLabel}',
+                                                style: const TextStyle(fontSize: 9.5, color: kMuted)),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+    );
+  }
+
+  Widget _chip(String label, bool on, VoidCallback onTap) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: on ? kBrand : kSurface2,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: on ? kBrand : kLine),
+          ),
+          child: Text(label,
+              style: TextStyle(
+                  fontSize: 11, fontWeight: FontWeight.w700, color: on ? Colors.black : kText)),
+        ),
+      ),
+    );
+  }
+}
+
+class LocalPlayerScreen extends StatefulWidget {
+  final LocalVideo video;
+  const LocalPlayerScreen({super.key, required this.video});
+
+  @override
+  State<LocalPlayerScreen> createState() => _LocalPlayerScreenState();
+}
+
+class _LocalPlayerScreenState extends State<LocalPlayerScreen> {
+  VideoPlayerController? _c;
+  bool _busy = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _open();
+  }
+
+  Future<void> _open() async {
+    final c = VideoPlayerController.file(File(widget.video.path));
+    try {
+      await c.initialize();
+      await c.play();
+      if (!mounted) {
+        await c.dispose();
+        return;
+      }
+      setState(() {
+        _c = c;
+        _busy = false;
+      });
+      Ads.setPlaying(true);
+    } catch (_) {
+      await c.dispose();
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    Ads.setPlaying(false);
+    _c?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = _c;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        title: Text(widget.video.name,
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+      ),
+      body: _busy
+          ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
+          : c == null
+              ? const EmptyState(
+                  icon: Icons.error_outline,
+                  title: 'Play nahi hua',
+                  message: 'Yeh format support nahi karta.',
+                )
+              : Center(
+                  child: AspectRatio(
+                    aspectRatio: c.value.aspectRatio == 0 ? 16 / 9 : c.value.aspectRatio,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        VideoPlayer(c),
+                        GestureDetector(
+                          onTap: () => setState(() {
+                            c.value.isPlaying ? c.pause() : c.play();
+                          }),
+                          child: AnimatedOpacity(
+                            opacity: c.value.isPlaying ? 0 : 1,
+                            duration: const Duration(milliseconds: 180),
+                            child: Container(
+                              width: 62,
+                              height: 62,
+                              decoration: BoxDecoration(
+                                color: Colors.black.withOpacity(0.55),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.play_arrow, color: Colors.white, size: 32),
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: VideoProgressIndicator(c, allowScrubbing: true,
+                              colors: const VideoProgressColors(playedColor: kBrand)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+    );
+  }
+}
 
 class SupportScreen extends StatelessWidget {
   const SupportScreen({super.key});
