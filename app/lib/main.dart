@@ -129,6 +129,7 @@ class _AniPixAppState extends State<AniPixApp> {
                     children: const [
                       HomeScreen(),
                       BrowseScreen(),
+                      MyVideosScreen(),
                       MyListScreen(),
                       ProfileScreen(),
                     ],
@@ -142,6 +143,7 @@ class _AniPixAppState extends State<AniPixApp> {
                     destinations: const [
                       NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home, color: kBrand), label: 'Home'),
                       NavigationDestination(icon: Icon(Icons.search), selectedIcon: Icon(Icons.search, color: kBrand), label: 'Browse'),
+                      NavigationDestination(icon: Icon(Icons.video_library_outlined), selectedIcon: Icon(Icons.video_library, color: kBrand), label: 'Videos'),
                       NavigationDestination(icon: Icon(Icons.bookmark_border), selectedIcon: Icon(Icons.bookmark, color: kBrand), label: 'My list'),
                       NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person, color: kBrand), label: 'You'),
                     ],
