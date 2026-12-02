@@ -75,6 +75,9 @@ public class MainActivity extends FlutterActivity {
                         } catch (Throwable t) {
                             result.success(false);
                         }
+                    } else if ("setPlaying".equals(call.method)) {
+                        videoPlaying = Boolean.TRUE.equals(call.argument("playing"));
+                        result.success(true);
                     } else if ("share".equals(call.method)) {
                         final String text = call.argument("text");
                         try {
@@ -158,6 +161,16 @@ public class MainActivity extends FlutterActivity {
     }
 
     /* ---------------- picture in picture ---------------- */
+
+    /* true while the Dart side has a video on screen */
+    private volatile boolean videoPlaying = false;
+
+    @Override
+    public void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        /* YouTube style: leaving the app with a video playing drops into PiP */
+        if (videoPlaying) enterPipMode();
+    }
 
     private boolean enterPipMode() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false;
