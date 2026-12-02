@@ -96,6 +96,14 @@ def patch_manifest():
         m = re.sub(r'(<application[^>]*?)(\s*>)',
                    r'\1 android:allowBackup="true" android:fullBackupContent="@xml/backup_rules" android:dataExtractionRules="@xml/data_extraction_rules"\2',
                    m, count=1)
+    # local videos need media read permission
+    if 'READ_MEDIA_VIDEO' not in m:
+        m = re.sub(r'(<application[^>]*>)',
+                   r'\1\n        <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />'
+                   r'\n        <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" '
+                   r'android:maxSdkVersion="32" />',
+                   m, count=1)
+        print('media permissions added')
     if 'supportsPictureInPicture' not in m:
         m, n_pip = re.subn(r'(<activity[^>]*?android:name="\.MainActivity")',
                            r'\1\n            android:supportsPictureInPicture="true"',
