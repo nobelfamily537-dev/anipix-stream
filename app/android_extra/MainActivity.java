@@ -94,6 +94,7 @@ public class MainActivity extends FlutterActivity {
                         requestMediaPermission(result);
                     } else if ("setPlaying".equals(call.method)) {
                         videoPlaying = Boolean.TRUE.equals(call.argument("playing"));
+                        updateAutoPip();
                         result.success(true);
                     } else if ("share".equals(call.method)) {
                         final String text = call.argument("text");
@@ -187,6 +188,16 @@ public class MainActivity extends FlutterActivity {
         super.onUserLeaveHint();
         /* YouTube style: leaving the app with a video playing drops into PiP */
         if (videoPlaying) enterPipMode();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        /* fallback for launchers that skip onUserLeaveHint */
+        if (videoPlaying && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                && !isInPictureInPictureMode()) {
+            enterPipMode();
+        }
     }
 
     /* ---------------- local videos ---------------- */
@@ -293,6 +304,18 @@ public class MainActivity extends FlutterActivity {
             c.close();
         }
         return out;
+    }
+
+    /** Android 12+: the system drops into PiP by itself when you leave. */
+    private void updateAutoPip() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
+        try {
+            PictureInPictureParams.Builder b = new PictureInPictureParams.Builder();
+            b.setAspectRatio(new Rational(16, 9));
+            b.setAutoEnterEnabled(videoPlaying);
+            setPictureInPictureParams(b.build());
+        } catch (Throwable ignored) {
+        }
     }
 
     private boolean enterPipMode() {
