@@ -1517,6 +1517,20 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   Future<void> _downloadEpisode(EpSource d) async {
+    /* storage permission first — no permission, no download */
+    final ok = await MediaService.ensureStorage();
+    if (!ok) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Download ke liye storage permission chahiye'),
+            duration: Duration(seconds: 3),
+          ),
+        );
+      }
+      return;
+    }
+    if (!mounted) return;
     final uri = Uri.parse(d.url);
     var ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!ok) ok = await launchUrl(uri, mode: LaunchMode.platformDefault);
@@ -2652,6 +2666,9 @@ class LocalPlayerScreen extends StatefulWidget {
 class _LocalPlayerScreenState extends State<LocalPlayerScreen> {
   VideoPlayerController? _c;
   bool _busy = true;
+  bool _showControls = true;
+  double _speed = 1.0;
+  Timer? _hideTimer;
 
   @override
   void initState() {
@@ -2668,20 +2685,74 @@ class _LocalPlayerScreenState extends State<LocalPlayerScreen> {
         await c.dispose();
         return;
       }
+      c.addListener(_tick);
       setState(() {
         _c = c;
         _busy = false;
       });
       Ads.setPlaying(true);
+      _armHide();
     } catch (_) {
       await c.dispose();
       if (mounted) setState(() => _busy = false);
     }
   }
 
+  void _tick() {
+    if (mounted) setState(() {});
+  }
+
+  void _armHide() {
+    _hideTimer?.cancel();
+    _hideTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted && (_c?.value.isPlaying ?? false)) {
+        setState(() => _showControls = false);
+      }
+    });
+  }
+
+  void _toggleControls() {
+    setState(() => _showControls = !_showControls);
+    if (_showControls) _armHide();
+  }
+
+  void _togglePlay() {
+    final c = _c;
+    if (c == null) return;
+    c.value.isPlaying ? c.pause() : c.play();
+    setState(() => _showControls = true);
+    _armHide();
+  }
+
+  void _seekBy(int seconds) {
+    final c = _c;
+    if (c == null) return;
+    final target = c.value.position + Duration(seconds: seconds);
+    c.seekTo(target.isNegative ? Duration.zero : target);
+    _armHide();
+  }
+
+  void _cycleSpeed() {
+    const speeds = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
+    final i = speeds.indexOf(_speed);
+    _speed = speeds[(i + 1) % speeds.length];
+    _c?.setPlaybackSpeed(_speed);
+    setState(() {});
+    _armHide();
+  }
+
+  String _fmt(Duration d) {
+    final h = d.inHours;
+    final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return h > 0 ? '$h:$m:$s' : '$m:$s';
+  }
+
   @override
   void dispose() {
+    _hideTimer?.cancel();
     Ads.setPlaying(false);
+    _c?.removeListener(_tick);
     _c?.dispose();
     super.dispose();
   }
@@ -2691,54 +2762,208 @@ class _LocalPlayerScreenState extends State<LocalPlayerScreen> {
     final c = _c;
     return Scaffold(
       backgroundColor: Colors.black,
-      appBar: AppBar(
-        title: Text(widget.video.name,
-            maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
-      ),
-      body: _busy
-          ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
-          : c == null
-              ? const EmptyState(
-                  icon: Icons.error_outline,
-                  title: 'Play nahi hua',
-                  message: 'Yeh format support nahi karta.',
-                )
-              : Center(
-                  child: AspectRatio(
-                    aspectRatio: c.value.aspectRatio == 0 ? 16 / 9 : c.value.aspectRatio,
-                    child: Stack(
-                      alignment: Alignment.center,
+      body: SafeArea(
+        child: Stack(
+          children: [
+            if (c == null)
+              Center(
+                child: _busy
+                    ? const CircularProgressIndicator(strokeWidth: 2)
+                    : const EmptyState(
+                        icon: Icons.error_outline,
+                        title: 'Play nahi hua',
+                        message: 'Yeh format support nahi karta.',
+                      ),
+              )
+            else
+              Center(
+                child: AspectRatio(
+                  aspectRatio: c.value.aspectRatio == 0 ? 16 / 9 : c.value.aspectRatio,
+                  child: GestureDetector(
+                    onTap: _toggleControls,
+                    onDoubleTap: _togglePlay,
+                    child: VideoPlayer(c),
+                  ),
+                ),
+              ),
+
+            /* top bar */
+            AnimatedOpacity(
+              opacity: _showControls ? 1 : 0,
+              duration: const Duration(milliseconds: 180),
+              child: IgnorePointer(
+                ignoring: !_showControls,
+                child: Container(
+                  height: 54,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Colors.black87, Colors.transparent],
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.arrow_back, color: Colors.white),
+                        onPressed: () => Navigator.of(context).pop(),
+                      ),
+                      Expanded(
+                        child: Text(widget.video.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 12.5, color: Colors.white, fontWeight: FontWeight.w700)),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.picture_in_picture_alt, color: Colors.white, size: 20),
+                        onPressed: () => Ads.enterPip(),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+
+            /* centre play / skip */
+            if (c != null)
+              AnimatedOpacity(
+                opacity: _showControls ? 1 : 0,
+                duration: const Duration(milliseconds: 180),
+                child: IgnorePointer(
+                  ignoring: !_showControls,
+                  child: Center(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        VideoPlayer(c),
+                        _round(Icons.replay_10, () => _seekBy(-10)),
+                        const SizedBox(width: 26),
                         GestureDetector(
-                          onTap: () => setState(() {
-                            c.value.isPlaying ? c.pause() : c.play();
-                          }),
-                          child: AnimatedOpacity(
-                            opacity: c.value.isPlaying ? 0 : 1,
-                            duration: const Duration(milliseconds: 180),
-                            child: Container(
-                              width: 62,
-                              height: 62,
-                              decoration: BoxDecoration(
-                                color: Colors.black.withOpacity(0.55),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(Icons.play_arrow, color: Colors.white, size: 32),
+                          onTap: _togglePlay,
+                          child: Container(
+                            width: 64,
+                            height: 64,
+                            decoration: const BoxDecoration(color: kBrand, shape: BoxShape.circle),
+                            child: Icon(
+                              c.value.isPlaying ? Icons.pause : Icons.play_arrow,
+                              color: Colors.black,
+                              size: 32,
                             ),
                           ),
                         ),
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: 0,
-                          child: VideoProgressIndicator(c, allowScrubbing: true,
-                              colors: const VideoProgressColors(playedColor: kBrand)),
-                        ),
+                        const SizedBox(width: 26),
+                        _round(Icons.forward_10, () => _seekBy(10)),
                       ],
                     ),
                   ),
                 ),
+              ),
+
+            /* bottom controls */
+            if (c != null)
+              AnimatedOpacity(
+                opacity: _showControls ? 1 : 0,
+                duration: const Duration(milliseconds: 180),
+                child: IgnorePointer(
+                  ignoring: !_showControls,
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(12, 24, 12, 10),
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.bottomCenter,
+                          end: Alignment.topCenter,
+                          colors: [Colors.black87, Colors.transparent],
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SliderTheme(
+                            data: SliderTheme.of(context).copyWith(
+                              trackHeight: 3,
+                              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                              overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+                              activeTrackColor: kBrand,
+                              inactiveTrackColor: Colors.white24,
+                              thumbColor: kBrand,
+                            ),
+                            child: Slider(
+                              value: c.value.duration.inMilliseconds == 0
+                                  ? 0
+                                  : c.value.position.inMilliseconds
+                                      .clamp(0, c.value.duration.inMilliseconds)
+                                      .toDouble(),
+                              max: c.value.duration.inMilliseconds.toDouble().clamp(1, double.infinity),
+                              onChanged: (v) => c.seekTo(Duration(milliseconds: v.toInt())),
+                              onChangeEnd: (_) => _armHide(),
+                            ),
+                          ),
+                          Row(
+                            children: [
+                              Text(_fmt(c.value.position),
+                                  style: const TextStyle(fontSize: 10.5, color: Colors.white70)),
+                              const Text(' / ', style: TextStyle(fontSize: 10.5, color: Colors.white38)),
+                              Text(_fmt(c.value.duration),
+                                  style: const TextStyle(fontSize: 10.5, color: Colors.white70)),
+                              const Spacer(),
+                              GestureDetector(
+                                onTap: _cycleSpeed,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white12,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text('${_speed}x',
+                                      style: const TextStyle(
+                                          fontSize: 11,
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w800)),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                icon: Icon(
+                                  c.value.volume > 0 ? Icons.volume_up : Icons.volume_off,
+                                  color: Colors.white,
+                                  size: 20,
+                                ),
+                                onPressed: () {
+                                  c.setVolume(c.value.volume > 0 ? 0 : 1);
+                                  setState(() {});
+                                },
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _round(IconData icon, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          color: Colors.black45,
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white24),
+        ),
+        child: Icon(icon, color: Colors.white, size: 22),
+      ),
     );
   }
 }
