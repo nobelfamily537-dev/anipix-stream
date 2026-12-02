@@ -1413,6 +1413,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           _video = c;
           _busy = false;
         });
+        Ads.setPlaying(true);
       } catch (_) {
         await c.dispose();
         if (mounted) setState(() => _busy = false);
@@ -1423,12 +1424,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
         ..setBackgroundColor(Colors.black)
         ..loadRequest(Uri.parse(src.url));
       if (mounted) setState(() => _busy = false);
+      Ads.setPlaying(true);
     }
   }
 
   @override
   void dispose() {
     _watchTimer?.cancel();
+    Ads.setPlaying(false);
     _video?.dispose();
     super.dispose();
   }
