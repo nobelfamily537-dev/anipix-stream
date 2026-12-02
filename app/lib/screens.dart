@@ -1518,8 +1518,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   Future<void> _downloadEpisode(EpSource d) async {
     /* storage permission first — no permission, no download */
-    final ok = await MediaService.ensureStorage();
-    if (!ok) {
+    final permitted = await MediaService.ensureStorage();
+    if (!permitted) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
