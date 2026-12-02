@@ -26,6 +26,13 @@ import io.flutter.embedding.engine.FlutterEngine;
 import io.flutter.plugin.common.MethodChannel;
 import android.content.Intent;
 import android.os.Build;
+import android.provider.MediaStore;
+import android.database.Cursor;
+import android.content.pm.PackageManager;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import io.flutter.plugin.common.StandardMessageCodec;
 import io.flutter.plugin.platform.PlatformView;
 import io.flutter.plugin.platform.PlatformViewFactory;
@@ -75,6 +82,14 @@ public class MainActivity extends FlutterActivity {
                         } catch (Throwable t) {
                             result.success(false);
                         }
+                    } else if ("listVideos".equals(call.method)) {
+                        try {
+                            result.success(listVideos());
+                        } catch (Throwable t) {
+                            result.success(new ArrayList<>());
+                        }
+                    } else if ("mediaPermission".equals(call.method)) {
+                        requestMediaPermission(result);
                     } else if ("setPlaying".equals(call.method)) {
                         videoPlaying = Boolean.TRUE.equals(call.argument("playing"));
                         result.success(true);
@@ -170,6 +185,87 @@ public class MainActivity extends FlutterActivity {
         super.onUserLeaveHint();
         /* YouTube style: leaving the app with a video playing drops into PiP */
         if (videoPlaying) enterPipMode();
+    }
+
+    /* ---------------- local videos ---------------- */
+
+    private String[] mediaPermissions() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            return new String[]{"android.permission.READ_MEDIA_VIDEO"};
+        }
+        return new String[]{"android.permission.READ_EXTERNAL_STORAGE"};
+    }
+
+    private boolean hasMediaPermission() {
+        for (String p : mediaPermissions()) {
+            if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) return false;
+        }
+        return true;
+    }
+
+    private MethodChannel.Result pendingPermission;
+
+    private void requestMediaPermission(MethodChannel.Result result) {
+        if (hasMediaPermission()) {
+            result.success(true);
+            return;
+        }
+        pendingPermission = result;
+        requestPermissions(mediaPermissions(), 4242);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, @NonNull String[] perms, @NonNull int[] res) {
+        super.onRequestPermissionsResult(code, perms, res);
+        if (code == 4242 && pendingPermission != null) {
+            try {
+                pendingPermission.success(hasMediaPermission());
+            } catch (Throwable ignored) {
+            }
+            pendingPermission = null;
+        }
+    }
+
+    private List<Map<String, Object>> listVideos() {
+        List<Map<String, Object>> out = new ArrayList<>();
+        String[] cols = {
+                MediaStore.Video.Media._ID,
+                MediaStore.Video.Media.DISPLAY_NAME,
+                MediaStore.Video.Media.SIZE,
+                MediaStore.Video.Media.DURATION,
+                MediaStore.Video.Media.DATA,
+                MediaStore.Video.Media.BUCKET_DISPLAY_NAME,
+                MediaStore.Video.Media.DATE_ADDED
+        };
+        Cursor c = getContentResolver().query(
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI, cols, null, null,
+                MediaStore.Video.Media.DATE_ADDED + " DESC");
+        if (c == null) return out;
+        try {
+            int iId = c.getColumnIndexOrThrow(MediaStore.Video.Media._ID);
+            int iName = c.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME);
+            int iSize = c.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE);
+            int iDur = c.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION);
+            int iData = c.getColumnIndexOrThrow(MediaStore.Video.Media.DATA);
+            int iBucket = c.getColumnIndexOrThrow(MediaStore.Video.Media.BUCKET_DISPLAY_NAME);
+            while (c.moveToNext() && out.size() < 500) {
+                Map<String, Object> m = new HashMap<>();
+                long id = c.getLong(iId);
+                m.put("id", id);
+                m.put("name", c.getString(iName));
+                m.put("size", c.getLong(iSize));
+                m.put("duration", c.getLong(iDur));
+                m.put("path", c.getString(iData));
+                String bucket = c.getString(iBucket);
+                m.put("folder", bucket == null ? "Videos" : bucket);
+                m.put("uri", Uri.withAppendedPath(
+                        MediaStore.Video.Media.EXTERNAL_CONTENT_URI, String.valueOf(id)).toString());
+                out.add(m);
+            }
+        } finally {
+            c.close();
+        }
+        return out;
     }
 
     private boolean enterPipMode() {
