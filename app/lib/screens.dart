@@ -1683,12 +1683,22 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final ep = _episode;
     final src = _source;
 
-    return Scaffold(
-      backgroundColor: kBg,
-      appBar: AppBar(
-        title: Text('S${ep.season} E${ep.n}', style: const TextStyle(fontSize: 15)),
-      ),
-      body: ListView(
+    return ValueListenableBuilder<bool>(
+      valueListenable: Ads.inPip,
+      builder: (context, inPip, _) => Scaffold(
+      backgroundColor: inPip ? Colors.black : kBg,
+      appBar: inPip
+          ? null
+          : AppBar(
+              title: Text('S${ep.season} E${ep.n}', style: const TextStyle(fontSize: 15)),
+            ),
+      body: inPip
+          ? Container(
+              color: Colors.black,
+              alignment: Alignment.center,
+              child: AspectRatio(aspectRatio: 16 / 9, child: _buildVideoArea(src)),
+            )
+          : ListView(
         children: [
           Container(
             color: Colors.black,
@@ -1971,7 +1981,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           ),
         ],
       ),
-    );
+    ));
   }
 
   Widget _buildVideoArea(EpSource? src) {
@@ -2760,9 +2770,12 @@ class _LocalPlayerScreenState extends State<LocalPlayerScreen> {
   @override
   Widget build(BuildContext context) {
     final c = _c;
-    return Scaffold(
+    return ValueListenableBuilder<bool>(
+      valueListenable: Ads.inPip,
+      builder: (context, inPip, _) => Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
+        top: !inPip,
         child: Stack(
           children: [
             if (c == null)
@@ -2788,7 +2801,7 @@ class _LocalPlayerScreenState extends State<LocalPlayerScreen> {
               ),
 
             /* top bar */
-            AnimatedOpacity(
+            if (!inPip) AnimatedOpacity(
               opacity: _showControls ? 1 : 0,
               duration: const Duration(milliseconds: 180),
               child: IgnorePointer(
@@ -2827,7 +2840,7 @@ class _LocalPlayerScreenState extends State<LocalPlayerScreen> {
             ),
 
             /* centre play / skip */
-            if (c != null)
+            if (c != null && !inPip)
               AnimatedOpacity(
                 opacity: _showControls ? 1 : 0,
                 duration: const Duration(milliseconds: 180),
@@ -2861,7 +2874,7 @@ class _LocalPlayerScreenState extends State<LocalPlayerScreen> {
               ),
 
             /* bottom controls */
-            if (c != null)
+            if (c != null && !inPip)
               AnimatedOpacity(
                 opacity: _showControls ? 1 : 0,
                 duration: const Duration(milliseconds: 180),
@@ -2948,7 +2961,7 @@ class _LocalPlayerScreenState extends State<LocalPlayerScreen> {
           ],
         ),
       ),
-    );
+    ));
   }
 
   Widget _round(IconData icon, VoidCallback onTap) {
