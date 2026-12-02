@@ -21,6 +21,14 @@ class Ads {
     }
   }
 
+  /// Tells Android a video is on screen, so leaving the app drops into PiP.
+  static Future<void> setPlaying(bool playing) async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _ch.invokeMethod('setPlaying', {'playing': playing});
+    } catch (_) {}
+  }
+
   /// Shrinks the app into a floating window (Android 8+).
   static Future<bool> enterPip() async {
     if (!Platform.isAndroid) return false;
