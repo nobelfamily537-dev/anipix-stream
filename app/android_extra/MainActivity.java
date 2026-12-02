@@ -88,6 +88,8 @@ public class MainActivity extends FlutterActivity {
                         } catch (Throwable t) {
                             result.success(new ArrayList<>());
                         }
+                    } else if ("storagePermission".equals(call.method)) {
+                        requestStoragePermission(result);
                     } else if ("mediaPermission".equals(call.method)) {
                         requestMediaPermission(result);
                     } else if ("setPlaying".equals(call.method)) {
@@ -204,6 +206,24 @@ public class MainActivity extends FlutterActivity {
     }
 
     private MethodChannel.Result pendingPermission;
+    private MethodChannel.Result pendingStorage;
+
+    private boolean hasStoragePermission() {
+        if (Build.VERSION.SDK_INT >= 33) return true;   /* downloads use app storage */
+        if (Build.VERSION.SDK_INT >= 29) return true;   /* scoped storage, no prompt */
+        return checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE")
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void requestStoragePermission(MethodChannel.Result result) {
+        if (hasStoragePermission()) {
+            result.success(true);
+            return;
+        }
+        pendingStorage = result;
+        requestPermissions(
+                new String[]{"android.permission.WRITE_EXTERNAL_STORAGE"}, 4343);
+    }
 
     private void requestMediaPermission(MethodChannel.Result result) {
         if (hasMediaPermission()) {
@@ -217,6 +237,13 @@ public class MainActivity extends FlutterActivity {
     @Override
     public void onRequestPermissionsResult(int code, @NonNull String[] perms, @NonNull int[] res) {
         super.onRequestPermissionsResult(code, perms, res);
+        if (code == 4343 && pendingStorage != null) {
+            try {
+                pendingStorage.success(hasStoragePermission());
+            } catch (Throwable ignored) {
+            }
+            pendingStorage = null;
+        }
         if (code == 4242 && pendingPermission != null) {
             try {
                 pendingPermission.success(hasMediaPermission());
