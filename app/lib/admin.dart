@@ -2544,6 +2544,142 @@ class _AdsTabState extends State<_AdsTab> with AutomaticKeepAliveClientMixin {
 
 /* -------------------------------------------------------------- settings */
 
+class _AnalyticsCard extends StatefulWidget {
+  final Library lib;
+  const _AnalyticsCard({required this.lib});
+
+  @override
+  State<_AnalyticsCard> createState() => _AnalyticsCardState();
+}
+
+class _AnalyticsCardState extends State<_AnalyticsCard> {
+  Map<String, int> _views = {};
+  bool _busy = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _busy = true);
+    final v = await Api.fetchViews();
+    if (!mounted) return;
+    setState(() {
+      _views = v;
+      _busy = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final total = _views.values.fold<int>(0, (a, b) => a + b);
+    final rows = _views.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    final top = rows.take(8).toList();
+
+    String label(String id) {
+      for (final p in widget.lib.playlists) {
+        for (final e in widget.lib.episodesOf(p.id)) {
+          if (e.id == id) {
+            return '${p.title.split('•').first.trim()} · S${e.season}E${e.n}';
+          }
+        }
+      }
+      return id;
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: kSurface2,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: kLine),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Text('Analytics',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+              const Spacer(),
+              GestureDetector(
+                onTap: _busy ? null : _load,
+                child: const Icon(Icons.refresh, size: 17, color: kMuted),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (_busy)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 10),
+              child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+            )
+          else ...[
+            Row(
+              children: [
+                _stat('Total views', '$total'),
+                const SizedBox(width: 10),
+                _stat('Episodes watched', '${rows.where((e) => e.value > 0).length}'),
+                const SizedBox(width: 10),
+                _stat('Playlists', '${widget.lib.playlists.length}'),
+              ],
+            ),
+            if (top.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              const Text('Top episodes',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: kMuted)),
+              const SizedBox(height: 6),
+              for (final r in top)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(label(r.key),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11)),
+                      ),
+                      const SizedBox(width: 8),
+                      Text('${r.value}',
+                          style: const TextStyle(
+                              fontSize: 11, fontWeight: FontWeight.w800, color: kBrand)),
+                    ],
+                  ),
+                ),
+            ] else
+              const Text('Abhi koi view nahi aaya.',
+                  style: TextStyle(fontSize: 11, color: kMuted)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _stat(String label, String value) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+          color: kSurface,
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(color: kLine),
+        ),
+        child: Column(
+          children: [
+            Text(value,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: kBrand)),
+            const SizedBox(height: 2),
+            Text(label, style: const TextStyle(fontSize: 9, color: kMuted)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _SettingsTab extends StatefulWidget {
   final Library lib;
   final Future<void> Function(void Function(Map<String, dynamic>), String) onPublish;
@@ -2812,6 +2948,8 @@ class _SettingsTabState extends State<_SettingsTab> with AutomaticKeepAliveClien
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
       children: [
+        _AnalyticsCard(lib: widget.lib),
+        const SizedBox(height: 18),
         const Text('Home layout — app + website',
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
         const SizedBox(height: 12),
