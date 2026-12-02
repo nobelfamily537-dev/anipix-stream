@@ -628,18 +628,33 @@ class BrowseScreen extends StatefulWidget {
 
 class _BrowseScreenState extends State<BrowseScreen> {
   String _q = '';
+  String? _genre;
+  int? _year;
+  String? _lang;
 
   @override
   Widget build(BuildContext context) {
     final lib = LibScope.of(context).library;
     final all = lib?.playlists ?? const <Playlist>[];
-    final list = _q.isEmpty
-        ? all
-        : all
-            .where((p) =>
-                p.title.toLowerCase().contains(_q.toLowerCase()) ||
-                p.genres.any((g) => g.toLowerCase().contains(_q.toLowerCase())))
-            .toList();
+
+    /* filter options come from the library itself */
+    final genres = <String>{for (final p in all) ...p.genres}.toList()..sort();
+    final years = <int>{for (final p in all) if (p.year > 0) p.year}.toList()
+      ..sort((a, b) => b.compareTo(a));
+    final langs = <String>{for (final p in all) ...p.audio}.toList()..sort();
+
+    var list = all.where((p) {
+      if (_q.isNotEmpty) {
+        final q = _q.toLowerCase();
+        final hit = p.title.toLowerCase().contains(q) ||
+            p.genres.any((g) => g.toLowerCase().contains(q));
+        if (!hit) return false;
+      }
+      if (_genre != null && !p.genres.contains(_genre)) return false;
+      if (_year != null && p.year != _year) return false;
+      if (_lang != null && !p.audio.contains(_lang)) return false;
+      return true;
+    }).toList();
 
     return Scaffold(
       appBar: AppBar(title: const Text('Browse')),
@@ -656,12 +671,37 @@ class _BrowseScreenState extends State<BrowseScreen> {
               ),
             ),
           ),
+          if (genres.isNotEmpty || years.isNotEmpty || langs.isNotEmpty)
+            SizedBox(
+              height: 34,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                children: [
+                  _filterChip('All', _genre == null && _year == null && _lang == null,
+                      () => setState(() {
+                            _genre = null;
+                            _year = null;
+                            _lang = null;
+                          })),
+                  for (final g in genres)
+                    _filterChip(g, _genre == g,
+                        () => setState(() => _genre = _genre == g ? null : g)),
+                  for (final y in years)
+                    _filterChip('$y', _year == y,
+                        () => setState(() => _year = _year == y ? null : y)),
+                  for (final l in langs)
+                    _filterChip(l, _lang == l,
+                        () => setState(() => _lang = _lang == l ? null : l)),
+                ],
+              ),
+            ),
           Expanded(
             child: list.isEmpty
                 ? const EmptyState(
                     icon: Icons.search_off,
                     title: 'Nothing found',
-                    message: 'Try a different name or genre.',
+                    message: 'Try a different name or filter.',
                   )
                 : GridView.builder(
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
@@ -685,6 +725,29 @@ class _BrowseScreenState extends State<BrowseScreen> {
       ),
     );
   }
+}
+
+Widget _filterChip(String label, bool on, VoidCallback onTap) {
+  return Padding(
+    padding: const EdgeInsets.only(right: 8),
+    child: GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: on ? kBrand : kSurface2,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: on ? kBrand : kLine),
+        ),
+        child: Text(label,
+            style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: on ? Colors.black : kText)),
+      ),
+    ),
+  );
 }
 
 /* -------------------------------------------------------------- playlist */
