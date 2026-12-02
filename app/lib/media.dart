@@ -49,6 +49,16 @@ class MediaService {
     }
   }
 
+  /// Ask before writing a download to storage.
+  static Future<bool> ensureStorage() async {
+    if (!Platform.isAndroid) return true;
+    try {
+      return await _ch.invokeMethod<bool>('storagePermission') ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   static Future<List<LocalVideo>> listVideos() async {
     if (!Platform.isAndroid) return const [];
     try {
