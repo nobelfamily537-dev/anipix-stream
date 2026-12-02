@@ -103,6 +103,12 @@ def patch_manifest():
         if n_pip == 0:
             raise SystemExit('PATCH FAILED: could not add supportsPictureInPicture to MainActivity')
         print('PiP enabled on MainActivity')
+    # PiP needs these config changes, otherwise the activity restarts
+    if 'android:configChanges' not in m:
+        m = re.sub(r'(<activity[^>]*?android:name="\.MainActivity")',
+                   r'\1\n            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"',
+                   m, count=1)
+        print('configChanges added for PiP')
     if 'com.startapp.sdk.APPLICATION_ID' not in m:
         m = re.sub(r'(<application[^>]*>)',
                    r'\1\n        <meta-data android:name="com.startapp.sdk.APPLICATION_ID" '
