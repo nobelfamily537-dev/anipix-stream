@@ -101,7 +101,9 @@ def patch_manifest():
         m = re.sub(r'(<application)',
                    r'    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />\n'
                    r'    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" '
-                   r'android:maxSdkVersion="32" />\n\n\1',
+                   r'android:maxSdkVersion="32" />\n'
+                   r'    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" '
+                   r'android:maxSdkVersion="28" />\n\n\1',
                    m, count=1)
         print('media permissions added')
     if 'supportsPictureInPicture' not in m:
