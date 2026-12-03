@@ -59,6 +59,24 @@ class MediaService {
     }
   }
 
+  static final Map<String, String?> _thumbCache = {};
+
+  /// Local file path of a generated thumbnail (cached in memory + on disk).
+  static Future<String?> thumbFor(LocalVideo v) async {
+    if (_thumbCache.containsKey(v.uri)) return _thumbCache[v.uri];
+    _thumbCache[v.uri] = null;
+    try {
+      final path = await _ch.invokeMethod<String>('videoThumb', {
+        'uri': v.uri,
+        'id': v.uri.hashCode & 0x7fffffff,
+      });
+      _thumbCache[v.uri] = path;
+      return path;
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<List<LocalVideo>> listVideos() async {
     if (!Platform.isAndroid) return const [];
     try {
