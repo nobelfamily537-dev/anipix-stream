@@ -218,6 +218,9 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         const SizedBox(height: 10),
         if (_ad != null) _SponsorCard(ad: _ad!),
+        if (!layout.heroEnabled)
+          const SizedBox.shrink()
+        else
         Builder(builder: (context) {
           final slides = layout.heroSlides.isNotEmpty
               ? layout.heroSlides
@@ -426,7 +429,17 @@ class _HeroSlidesState extends State<_HeroSlides> {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
+                      /* blurred backdrop so the whole banner fits without cropping */
                       AppImage(src: image, cacheWidth: 900, fallback: Container(color: kSurface2)),
+                      DecoratedBox(
+                        decoration: BoxDecoration(color: Colors.black.withOpacity(0.35)),
+                      ),
+                      AppImage(
+                        src: image,
+                        fit: BoxFit.contain,
+                        cacheWidth: 1200,
+                        fallback: const SizedBox.shrink(),
+                      ),
                       DecoratedBox(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
@@ -601,7 +614,7 @@ class _Row extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 226,
+      height: 248,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -711,7 +724,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
                       crossAxisCount: 3,
                       mainAxisSpacing: 16,
                       crossAxisSpacing: 12,
-                      childAspectRatio: 0.50,
+                      childAspectRatio: 0.44,
                     ),
                     itemCount: list.length,
                     itemBuilder: (context, i) => PosterCard(
@@ -1942,7 +1955,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 10),
                 SizedBox(
-                  height: 208,
+                  height: 236,
                   child: Builder(builder: (context) {
                     final lib = LibScope.of(context).library;
                     final others = (lib?.playlists ?? const <Playlist>[])
@@ -2603,17 +2616,53 @@ class _MyVideosScreenState extends State<MyVideosScreen> {
                                   padding: const EdgeInsets.symmetric(vertical: 7),
                                   child: Row(
                                     children: [
-                                      Container(
-                                        width: 96,
-                                        height: 56,
-                                        decoration: BoxDecoration(
-                                          borderRadius: BorderRadius.circular(8),
-                                          gradient: const LinearGradient(
-                                            colors: [Color(0xFF2A3550), Color(0xFF40304F)],
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: SizedBox(
+                                          width: 96,
+                                          height: 56,
+                                          child: Stack(
+                                            fit: StackFit.expand,
+                                            children: [
+                                              FutureBuilder<String?>(
+                                                future: MediaService.thumbFor(v),
+                                                builder: (context, snap) {
+                                                  final path = snap.data;
+                                                  if (path == null) {
+                                                    return Container(
+                                                      decoration: const BoxDecoration(
+                                                        gradient: LinearGradient(colors: [
+                                                          Color(0xFF2A3550),
+                                                          Color(0xFF40304F)
+                                                        ]),
+                                                      ),
+                                                    );
+                                                  }
+                                                  return Image.file(File(path),
+                                                      fit: BoxFit.cover, cacheWidth: 220);
+                                                },
+                                              ),
+                                              Container(color: Colors.black26),
+                                              const Icon(Icons.play_circle_fill,
+                                                  color: kBrand, size: 24),
+                                              Positioned(
+                                                right: 3,
+                                                bottom: 3,
+                                                child: Container(
+                                                  padding: const EdgeInsets.symmetric(
+                                                      horizontal: 4, vertical: 1),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.black.withOpacity(0.7),
+                                                    borderRadius: BorderRadius.circular(3),
+                                                  ),
+                                                  child: Text(v.durationLabel,
+                                                      style: const TextStyle(
+                                                          fontSize: 8, color: Colors.white)),
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         ),
-                                        child: const Icon(Icons.play_circle_fill,
-                                            color: kBrand, size: 26),
                                       ),
                                       const SizedBox(width: 10),
                                       Expanded(
