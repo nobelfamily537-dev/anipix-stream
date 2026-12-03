@@ -90,6 +90,15 @@ public class MainActivity extends FlutterActivity {
                         }
                     } else if ("storagePermission".equals(call.method)) {
                         requestStoragePermission(result);
+                    } else if ("videoThumb".equals(call.method)) {
+                        final String uri = call.argument("uri");
+                        final int id = call.argument("id") == null ? 0
+                                : ((Number) call.argument("id")).intValue();
+                        try {
+                            result.success(makeThumb(uri, id));
+                        } catch (Throwable t) {
+                            result.success(null);
+                        }
                     } else if ("mediaPermission".equals(call.method)) {
                         requestMediaPermission(result);
                     } else if ("setPlaying".equals(call.method)) {
@@ -261,6 +270,46 @@ public class MainActivity extends FlutterActivity {
             } catch (Throwable ignored) {
             }
             pendingPermission = null;
+        }
+    }
+
+    /** Writes a small jpeg for one video into the cache dir and returns its path. */
+    private String makeThumb(String uri, int id) {
+        try {
+            java.io.File dir = new java.io.File(getCacheDir(), "vthumbs");
+            if (!dir.exists()) dir.mkdirs();
+            java.io.File out = new java.io.File(dir, "v" + id + ".jpg");
+            if (out.exists() && out.length() > 0) return out.getAbsolutePath();
+
+            android.graphics.Bitmap bmp = null;
+            if (Build.VERSION.SDK_INT >= 29) {
+                try {
+                    bmp = getContentResolver().loadThumbnail(
+                            Uri.parse(uri), new android.util.Size(320, 180), null);
+                } catch (Throwable ignored) {
+                }
+            }
+            if (bmp == null) {
+                android.media.MediaMetadataRetriever r = new android.media.MediaMetadataRetriever();
+                try {
+                    r.setDataSource(this, Uri.parse(uri));
+                    bmp = r.getFrameAtTime(1_000_000, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
+                } finally {
+                    try {
+                        r.release();
+                    } catch (Throwable ignored) {
+                    }
+                }
+            }
+            if (bmp == null) return null;
+
+            java.io.FileOutputStream fos = new java.io.FileOutputStream(out);
+            bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, fos);
+            fos.close();
+            bmp.recycle();
+            return out.getAbsolutePath();
+        } catch (Throwable t) {
+            return null;
         }
     }
 
