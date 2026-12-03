@@ -753,6 +753,7 @@ class _PlaylistsTabState extends State<_PlaylistsTab> with AutomaticKeepAliveCli
     final thumb = TextEditingController(text: existing?.thumb ?? '');
     final banner = TextEditingController(text: existing?.banner ?? '');
     final audio = TextEditingController(text: existing?.audio.join(', ') ?? 'Hindi');
+    final studioCtrl = TextEditingController(text: existing?.studio ?? '');
     String dub = existing?.dub ?? 'official';
     bool featured = existing?.featured ?? false;
 
@@ -820,6 +821,7 @@ class _PlaylistsTabState extends State<_PlaylistsTab> with AutomaticKeepAliveCli
                       'year': int.tryParse(year.text) ?? 0,
                       'rating': double.tryParse(rating.text) ?? 0,
                       'type': existing?.type ?? 'TV',
+                      'studio': studioCtrl.text.trim(),
                       'genres': genres.text.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList(),
                       'audio': audio.text.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList(),
                       'dub': dub,
@@ -3182,6 +3184,26 @@ class _SettingsTabState extends State<_SettingsTab> with AutomaticKeepAliveClien
               ),
             ),
         const SizedBox(height: 28),
+        Row(
+          children: [
+            const Text('Home banner',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+            const Spacer(),
+            Switch(
+              value: widget.lib.home.heroEnabled,
+              activeColor: kBrand,
+              onChanged: (v) => widget.onPublish((raw) {
+                final prev = Map<String, dynamic>.from(raw['home'] ?? const {});
+                prev['heroEnabled'] = v;
+                raw['home'] = prev;
+              }, v ? 'Home banner ON' : 'Home banner OFF'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        const Text('Band karoge to home par bada banner nahi dikhega — seedha sections aayenge.',
+            style: TextStyle(fontSize: 11.5, color: kMuted, height: 1.4)),
+        const SizedBox(height: 14),
         const Text('Home banner slides', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
         const SizedBox(height: 4),
         const Text('Home ke bade banner mein jo dikhe — playlist se ya apni image+link se.',
