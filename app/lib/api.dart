@@ -23,9 +23,48 @@ const String kShareText =
     '💬 Join our Telegram: https://t.me/Anipix_stream';
 
 /// Shown in the app so you can tell which build is installed.
-const String kAppVersion = '4.5.0';
+const String kAppVersion = '4.5.1';
 
 class Api {
+  /// Pulls a direct mp4/m3u8 out of an embed page (UFOLOAD etc.).
+  /// Returns null when the host hides the file behind an encrypted player.
+  static Future<String?> resolveDirect(String pageUrl) async {
+    if (!pageUrl.startsWith('http')) return null;
+    final low = pageUrl.toLowerCase();
+    if (low.contains('.mp4') || low.contains('.m3u8')) return pageUrl;
+    try {
+      final res = await http.get(
+        Uri.parse(pageUrl),
+        headers: {
+          'user-agent':
+              'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36',
+        },
+      ).timeout(const Duration(seconds: 20));
+      if (res.statusCode != 200) return null;
+      final html = res.body;
+
+      final patterns = <RegExp>[
+        RegExp(r'"file"\s*:\s*"([^"]+\.(?:mp4|m3u8)[^"]*)"'),
+        RegExp(r"file\s*:\s*'([^']+\.(?:mp4|m3u8)[^']*)'"),
+        RegExp(r'src\s*=\s*"([^"]+\.(?:mp4|m3u8)[^"]*)"'),
+        RegExp(r"(https?://[^"'\s]+\.(?:mp4|m3u8)[^"'\s]*)"),
+      ];
+      for (final re in patterns) {
+        final m = re.firstMatch(html);
+        if (m != null) {
+          var url = m.group(1)!.replaceAll('\\/', '/');
+          if (url.startsWith('//')) url = 'https:$url';
+          if (url.startsWith('/')) {
+            final base = Uri.parse(pageUrl);
+            url = '${base.scheme}://${base.host}$url';
+          }
+          if (url.startsWith('http')) return url;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
   /// Live (approved) direct-sold ads shown in the app.
   static Future<List<AdItem>> fetchAds() async {
     try {
