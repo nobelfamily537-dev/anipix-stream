@@ -47,7 +47,7 @@ class Api {
         RegExp(r'"file"\s*:\s*"([^"]+\.(?:mp4|m3u8)[^"]*)"'),
         RegExp(r"file\s*:\s*'([^']+\.(?:mp4|m3u8)[^']*)'"),
         RegExp(r'src\s*=\s*"([^"]+\.(?:mp4|m3u8)[^"]*)"'),
-        RegExp(r"(https?://[^"'\s]+\.(?:mp4|m3u8)[^"'\s]*)"),
+        RegExp(r'''(https?://[^"'\s]+\.(?:mp4|m3u8)[^"'\s]*)'''),
       ];
       for (final re in patterns) {
         final m = re.firstMatch(html);
