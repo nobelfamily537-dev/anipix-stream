@@ -1416,31 +1416,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
     setState(() => _busy = true);
 
-    /* embed page? try to pull the real file out so our own player can run */
-    if (!src.isFile && src.url.startsWith('http')) {
-      final direct = await Api.resolveDirect(src.url);
-      if (direct != null) {
-        final c = VideoPlayerController.networkUrl(Uri.parse(direct));
-        try {
-          await c.initialize();
-          await c.play();
-          if (!mounted) {
-            await c.dispose();
-            return;
-          }
-          setState(() {
-            _video = c;
-            _busy = false;
-          });
-          Ads.setPlaying(true);
-          return;
-        } catch (_) {
-          await c.dispose();
-        }
-      }
-      if (!mounted) return;
-    }
-
     if (src.isFile) {
       final c = VideoPlayerController.networkUrl(Uri.parse(src.url));
       try {
