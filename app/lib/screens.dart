@@ -229,7 +229,19 @@ class _HomeScreenState extends State<HomeScreen> {
               .where((p) => !layout.heroHidden.contains(p.id))
               .map((p) => HeroSlide(id: 'p_${p.id}', type: 'playlist', playlistId: p.id))
               .toList();
-          final slides = custom.isNotEmpty ? custom : auto;
+          /* custom banners first, then every playlist that is not hidden —
+             a newly created playlist always reaches the carousel */
+          final seen = <String>{};
+          final slides = <HeroSlide>[];
+          for (final sl in custom) {
+            if (sl.type == 'playlist' && sl.playlistId.isNotEmpty) {
+              if (!seen.add(sl.playlistId)) continue;
+            }
+            slides.add(sl);
+          }
+          for (final sl in auto) {
+            if (seen.add(sl.playlistId)) slides.add(sl);
+          }
           if (slides.length > 1) return _HeroSlides(slides: slides, library: lib);
           return _HeroCard(playlist: hero, library: lib);
         }),
