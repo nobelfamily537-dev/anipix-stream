@@ -2106,38 +2106,56 @@ class _PostsTabState extends State<_PostsTab> with AutomaticKeepAliveClientMixin
         ),
         const SizedBox(height: 10),
         for (final p in widget.lib.playlists)
-          if (!widget.lib.home.heroHidden.contains(p.id))
-            Container(
+          Builder(builder: (context) {
+            final hidden = widget.lib.home.heroHidden.contains(p.id);
+            return Container(
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
               decoration: BoxDecoration(
                 color: kSurface2,
                 borderRadius: BorderRadius.circular(9),
-                border: Border.all(color: kLine),
+                border: Border.all(color: hidden ? kLine : kBrand.withOpacity(0.5)),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.view_carousel_outlined, size: 16, color: kMuted),
+                  Icon(hidden ? Icons.visibility_off_outlined : Icons.view_carousel_outlined,
+                      size: 16, color: hidden ? kMuted : kBrand),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(p.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(p.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: hidden ? kMuted : kText)),
+                        Text(hidden ? 'carousel se hata hua' : 'carousel mein dikh raha',
+                            style: const TextStyle(fontSize: 9.5, color: kMuted)),
+                      ],
+                    ),
                   ),
                   GestureDetector(
                     onTap: () => widget.onPublish((raw) {
                       final h = Map<String, dynamic>.from(raw['home'] ?? const {});
-                      final hidden = List<dynamic>.from(h['heroHidden'] ?? const []);
-                      if (!hidden.contains(p.id)) hidden.add(p.id);
-                      h['heroHidden'] = hidden;
+                      final list = List<dynamic>.from(h['heroHidden'] ?? const []);
+                      if (hidden) {
+                        list.remove(p.id);
+                      } else if (!list.contains(p.id)) {
+                        list.add(p.id);
+                      }
+                      h['heroHidden'] = list;
                       raw['home'] = h;
-                    }, 'Banner hataya: ${p.title}'),
-                    child: const Icon(Icons.delete_outline, size: 17, color: Color(0xFFFF7A7A)),
+                    }, hidden ? 'Banner wapas: ${p.title}' : 'Banner hataya: ${p.title}'),
+                    child: Icon(hidden ? Icons.add_circle_outline : Icons.delete_outline,
+                        size: 17, color: hidden ? kBrand : const Color(0xFFFF7A7A)),
                   ),
                 ],
               ),
-            ),
+            );
+          }),
         for (final sl in widget.lib.home.heroSlides)
           Container(
             margin: const EdgeInsets.only(bottom: 8),
