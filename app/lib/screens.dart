@@ -222,11 +222,14 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox.shrink()
         else
         Builder(builder: (context) {
-          final slides = layout.heroSlides.isNotEmpty
-              ? layout.heroSlides
-              : lib.playlists
-                  .map((p) => HeroSlide(id: 'p_${p.id}', type: 'playlist', playlistId: p.id))
-                  .toList();
+          /* custom slides first; playlists fill in, minus the ones hidden
+             from the admin Posts tab */
+          final custom = layout.heroSlides;
+          final auto = lib.playlists
+              .where((p) => !layout.heroHidden.contains(p.id))
+              .map((p) => HeroSlide(id: 'p_${p.id}', type: 'playlist', playlistId: p.id))
+              .toList();
+          final slides = custom.isNotEmpty ? custom : auto;
           if (slides.length > 1) return _HeroSlides(slides: slides, library: lib);
           return _HeroCard(playlist: hero, library: lib);
         }),
