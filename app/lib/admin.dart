@@ -558,7 +558,7 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
                       _PlaylistsTab(lib: lib, onPublish: _publish),
                       _EpisodesTab(lib: lib, onPublish: _publish),
                       const _UploaderTab(),
-                      _PostsTab(lib: lib),
+                      _PostsTab(lib: lib, onPublish: _publish),
                       const _AdsTab(),
                       _SettingsTab(lib: lib, onPublish: _publish),
                     ],
@@ -1862,7 +1862,8 @@ class _UploaderTabState extends State<_UploaderTab> {
 
 class _PostsTab extends StatefulWidget {
   final Library lib;
-  const _PostsTab({required this.lib});
+  final Future<void> Function(void Function(Map<String, dynamic>), String) onPublish;
+  const _PostsTab({required this.lib, required this.onPublish});
 
   @override
   State<_PostsTab> createState() => _PostsTabState();
@@ -2097,6 +2098,94 @@ class _PostsTabState extends State<_PostsTab> with AutomaticKeepAliveClientMixin
         ),
 
         const SizedBox(height: 28),
+        const Text('Home banners', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        const Text(
+          'Home ke bade banner mein kaun kaun dikhega. Delete karoge to woh banner carousel se hat jayega.',
+          style: TextStyle(fontSize: 11, color: kMuted, height: 1.4),
+        ),
+        const SizedBox(height: 10),
+        for (final p in widget.lib.playlists)
+          if (!widget.lib.home.heroHidden.contains(p.id))
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: kSurface2,
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(color: kLine),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.view_carousel_outlined, size: 16, color: kMuted),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(p.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                  ),
+                  GestureDetector(
+                    onTap: () => widget.onPublish((raw) {
+                      final h = Map<String, dynamic>.from(raw['home'] ?? const {});
+                      final hidden = List<dynamic>.from(h['heroHidden'] ?? const []);
+                      if (!hidden.contains(p.id)) hidden.add(p.id);
+                      h['heroHidden'] = hidden;
+                      raw['home'] = h;
+                    }, 'Banner hataya: ${p.title}'),
+                    child: const Icon(Icons.delete_outline, size: 17, color: Color(0xFFFF7A7A)),
+                  ),
+                ],
+              ),
+            ),
+        for (final sl in widget.lib.home.heroSlides)
+          Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              color: kSurface2,
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(color: kLine),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.image_outlined, size: 16, color: kMuted),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                      sl.title.isNotEmpty
+                          ? sl.title
+                          : (sl.type == 'custom' ? 'Custom banner' : sl.playlistId),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                ),
+                GestureDetector(
+                  onTap: () => widget.onPublish((raw) {
+                    final h = Map<String, dynamic>.from(raw['home'] ?? const {});
+                    final slides = List<dynamic>.from(h['heroSlides'] ?? const []);
+                    slides.removeWhere((x) => x is Map && x['id'] == sl.id);
+                    h['heroSlides'] = slides;
+                    raw['home'] = h;
+                  }, 'Custom banner hataya'),
+                  child: const Icon(Icons.delete_outline, size: 17, color: Color(0xFFFF7A7A)),
+                ),
+              ],
+            ),
+          ),
+        if (widget.lib.home.heroHidden.isNotEmpty)
+          TextButton.icon(
+            onPressed: () => widget.onPublish((raw) {
+              final h = Map<String, dynamic>.from(raw['home'] ?? const {});
+              h['heroHidden'] = <String>[];
+              raw['home'] = h;
+            }, 'Saare banners wapas'),
+            icon: const Icon(Icons.restore, size: 15, color: kBrand),
+            label: const Text('Hataye hue banners wapas laao',
+                style: TextStyle(fontSize: 11, color: kBrand)),
+          ),
+
+        const SizedBox(height: 24),
         Row(
           children: [
             const Text('Sent posts', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
