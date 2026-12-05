@@ -242,7 +242,9 @@ class _HomeScreenState extends State<HomeScreen> {
           for (final sl in auto) {
             if (seen.add(sl.playlistId)) slides.add(sl);
           }
-          if (slides.length > 1) return _HeroSlides(slides: slides, library: lib);
+          /* even a single slide uses the carousel, so the banner you see is
+             always the one configured — never a random "featured" fallback */
+          if (slides.isNotEmpty) return _HeroSlides(slides: slides, library: lib);
           return _HeroCard(playlist: hero, library: lib);
         }),
 
