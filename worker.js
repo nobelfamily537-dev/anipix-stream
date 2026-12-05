@@ -556,10 +556,12 @@ async function notifyTelegram(env, lib, newEps) {
     };
 
     let sent = false;
-    if (isHttp(playlist.thumb)) {
+    /* banner first, poster only when no banner is set */
+    const poster = isHttp(playlist.banner) ? playlist.banner : playlist.thumb;
+    if (isHttp(poster)) {
       sent = await tg(env, 'sendPhoto', {
         chat_id: chat,
-        photo: playlist.thumb,
+        photo: poster,
         caption,
         parse_mode: 'HTML',
         reply_markup: buttons,
