@@ -218,6 +218,7 @@ class HomeLayout {
   final String heroId;
   final List<HeroSlide> heroSlides;
   final bool heroEnabled;
+  final List<String> heroHidden;
 
   const HomeLayout({
     required this.tabs,
@@ -227,6 +228,7 @@ class HomeLayout {
     this.heroId = '',
     this.heroSlides = const [],
     this.heroEnabled = true,
+    this.heroHidden = const [],
   });
 
   static const HomeLayout fallback = HomeLayout(
@@ -253,6 +255,9 @@ class HomeLayout {
       announcement: (j['announcement'] ?? '').toString(),
       heroId: (j['heroId'] ?? '').toString(),
       heroEnabled: j['heroEnabled'] != false,
+      heroHidden: ((j['heroHidden'] as List?) ?? const [])
+          .map((e) => e.toString())
+          .toList(),
       heroSlides: ((j['heroSlides'] as List?) ?? const [])
           .whereType<Map>()
           .map((e) => HeroSlide.fromJson(Map<String, dynamic>.from(e)))
