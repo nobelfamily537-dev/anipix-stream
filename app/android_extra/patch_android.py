@@ -12,6 +12,8 @@ BASE = 'app/android/app'
 STARTAPP_ID = '210979717'
 # ads are off in the app right now — flip to True to ship Start.io again
 STARTAPP_ENABLED = True
+# same Firebase project as the wallpaper app -> same UID -> shared coins
+APP_ID = 'com.murawall.stream'
 STARTAPP_SDK = '5.5.0'
 
 
@@ -29,6 +31,11 @@ def patch_gradle():
     s = open(path).read()
 
     s = re.sub(r'compileSdk\s*=\s*flutter\.compileSdkVersion', 'compileSdk = 36', s)
+
+    # applicationId must match the Firebase Android app + SHA-1
+    if 'applicationId' in s and APP_ID not in s:
+        s = re.sub(r'applicationId\s+"[^"]*"', 'applicationId "%s"' % APP_ID, s, count=1)
+        print('applicationId ->', APP_ID)
 
     # sign with the repo keystore so updates install over previous builds
     if 'anipixrelease' not in s:
