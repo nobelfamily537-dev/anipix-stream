@@ -23,7 +23,7 @@ const String kShareText =
     '💬 Join our Telegram: https://t.me/Anipix_stream';
 
 /// Shown in the app so you can tell which build is installed.
-const String kAppVersion = '4.6.2';
+const String kAppVersion = '4.7.0';
 
 class Api {
   /// Pulls a direct mp4/m3u8 out of an embed page (UFOLOAD etc.).
