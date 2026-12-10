@@ -14,7 +14,7 @@ STARTAPP_ID = '210979717'
 STARTAPP_ENABLED = True
 # same Firebase project as the wallpaper app -> same UID -> shared coins
 # flip to 'com.murawall.stream' once google-services.json lists that package
-APP_ID = 'com.anipixstream.anipix_stream'
+APP_ID = 'com.murawall.stream'
 STARTAPP_SDK = '5.5.0'
 
 
