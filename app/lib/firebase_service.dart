@@ -2,6 +2,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+/// Web client id of the shared Firebase project (needed for Google idToken).
+const String kGoogleWebClientId =
+    '335752338771-qu7oj39rp9aajnsk4fikptn7eu10c395.apps.googleusercontent.com';
+
 /// Firebase accounts + per-user plan/usage.
 ///
 /// Everything is wrapped so the app keeps working on the local store if
@@ -50,7 +54,7 @@ class FirebaseService {
     final a = _auth;
     if (a == null) return 'Firebase not ready';
     try {
-      final g = GoogleSignIn(scopes: const ['email']);
+      final g = GoogleSignIn(scopes: const ['email'], serverClientId: kGoogleWebClientId);
       final account = await g.signIn();
       if (account == null) return 'cancelled';
       final auth = await account.authentication;
