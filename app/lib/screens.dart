@@ -1408,7 +1408,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     Api.countView(_episode.id);
     /* daily limit check, then the 5-minute watch timer */
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final allowed = await _checkDailyLimit();
+      final allowed = await _checkDailyLimit() && await _checkCoins();
       if (!mounted) return;
       if (!allowed) {
         Navigator.of(context).maybePop();
@@ -1629,6 +1629,44 @@ class _PlayerScreenState extends State<PlayerScreen> {
         SnackBar(content: Text('Aaj ka episode count hua ($n)'), duration: const Duration(seconds: 2)),
       );
     });
+  }
+
+  /// Costs 100 coins per episode (shared wallet with the wallpaper app).
+  Future<bool> _checkCoins() async {
+    if (!FirebaseService.ready || !FirebaseService.signedIn) return true;
+    final have = await FirebaseService.coins();
+    if (have >= 100) {
+      final left = await FirebaseService.spendCoins(100);
+      if (left != null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('100 coins kate · baaki $left'),
+              duration: const Duration(seconds: 2),
+            ),
+          );
+        }
+        return true;
+      }
+    }
+    if (!mounted) return false;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: kSurface,
+        title: const Text('Coins khatam',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+        content: Text(
+          'Is episode ke liye 100 coins chahiye.\nAapke paas $have coins hain.\n\n'
+          'Wallpaper app mein ads dekh ke coins kamao — wahi coins yahan dikhenge.',
+          style: const TextStyle(fontSize: 13, color: kMuted, height: 1.5),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+        ],
+      ),
+    );
+    return false;
   }
 
   Future<bool> _checkDailyLimit() async {
@@ -2212,9 +2250,38 @@ class _AuthScreenState extends State<AuthScreen> {
                   : Text(_signup ? 'Create account' : 'Sign in'),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
+          SizedBox(
+            height: 46,
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                side: const BorderSide(color: kLine),
+                foregroundColor: kText,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              icon: const Icon(Icons.account_circle, size: 19),
+              label: const Text('Continue with Google',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+              onPressed: _busy
+                  ? null
+                  : () async {
+                      setState(() {
+                        _busy = true;
+                        _error = null;
+                      });
+                      final err = await FirebaseService.signInWithGoogle();
+                      if (!mounted) return;
+                      setState(() {
+                        _busy = false;
+                        _error = (err == null || err == 'cancelled') ? null : err;
+                      });
+                      if (err == null && mounted) Navigator.of(context).pop(true);
+                    },
+            ),
+          ),
+          const SizedBox(height: 14),
           const Text(
-            'Accounts stay on this device — no server, no email sent.',
+            'Coins dono apps mein same account se share hote hain.',
             style: TextStyle(fontSize: 11, color: kMuted, height: 1.5),
           ),
         ],
