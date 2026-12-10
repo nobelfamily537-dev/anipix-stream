@@ -33,9 +33,17 @@ def patch_gradle():
     s = re.sub(r'compileSdk\s*=\s*flutter\.compileSdkVersion', 'compileSdk = 36', s)
 
     # applicationId must match the Firebase Android app + SHA-1
-    if 'applicationId' in s and APP_ID not in s:
-        s = re.sub(r'applicationId\s+"[^"]*"', 'applicationId "%s"' % APP_ID, s, count=1)
-        print('applicationId ->', APP_ID)
+    if APP_ID not in s:
+        s2 = re.sub(r'applicationId\s*[=]?\s*"[^"]*"', 'applicationId "%s"' % APP_ID, s, count=1)
+        if APP_ID in s2:
+            s = s2
+            print('applicationId replaced ->', APP_ID)
+        elif 'defaultConfig {' in s:
+            s = s.replace('defaultConfig {',
+                          'defaultConfig {\n        applicationId "%s"' % APP_ID, 1)
+            print('applicationId inserted ->', APP_ID)
+        else:
+            print('WARN: could not set applicationId')
 
     # sign with the repo keystore so updates install over previous builds
     if 'anipixrelease' not in s:
