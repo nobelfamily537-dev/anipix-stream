@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "335752338771-ok7l40ie8bm10g5883v4n7p239c1356e.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.murawall.stream",
+            "certificate_hash": "ba623ce8968ad97bd424b3a7ef41d3be71cbc7d0"
+          }
+        },
+        {
           "client_id": "335752338771-53ltp3lmdqdm6rdl43b55aupeic0ugkb.apps.googleusercontent.com",
           "client_type": 3
         }
