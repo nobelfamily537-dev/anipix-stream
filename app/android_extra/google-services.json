@@ -1,26 +1,139 @@
 {
   "project_info": {
-    "project_number": "613084071593",
-    "project_id": "anipix-stream",
-    "storage_bucket": "anipix-stream.firebasestorage.app"
+    "project_number": "335752338771",
+    "project_id": "anipix-d2489",
+    "storage_bucket": "anipix-d2489.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:613084071593:android:b18d9858b2848a1c7dcbb8",
+        "mobilesdk_app_id": "1:335752338771:android:ff1dbffaa0eecc475d95a6",
         "android_client_info": {
-          "package_name": "com.anipixstream.anipix_stream"
+          "package_name": "com.murawall.stream"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "335752338771-53ltp3lmdqdm6rdl43b55aupeic0ugkb.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
-          "current_key": "AIzaSyA_D_zm1r8piGbx6_8pdfExnOaAB5WYHrA"
+          "current_key": "AIzaSyDldXpc8NnSHa3hZvFQytGEe7v-BiiIxKE"
         }
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "335752338771-53ltp3lmdqdm6rdl43b55aupeic0ugkb.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:335752338771:android:a7762ae0d0f394c75d95a6",
+        "android_client_info": {
+          "package_name": "com.murawall.wallpaper"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "335752338771-ftjjoh8dpt6bbpeoc7np9m526q8e5rlq.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.murawall.wallpaper",
+            "certificate_hash": "498ef8755d69ee35fc0fbcc8d49b6c30d55cb69d"
+          }
+        },
+        {
+          "client_id": "335752338771-53ltp3lmdqdm6rdl43b55aupeic0ugkb.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDldXpc8NnSHa3hZvFQytGEe7v-BiiIxKE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "335752338771-53ltp3lmdqdm6rdl43b55aupeic0ugkb.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:335752338771:android:cbfc58e418a10c635d95a6",
+        "android_client_info": {
+          "package_name": "com.murawall.wallpaper.native"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "335752338771-qu7oj39rp9aajnsk4fikptn7eu10c395.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.murawall.wallpaper.native",
+            "certificate_hash": "498ef8755d69ee35fc0fbcc8d49b6c30d55cb69d"
+          }
+        },
+        {
+          "client_id": "335752338771-53ltp3lmdqdm6rdl43b55aupeic0ugkb.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDldXpc8NnSHa3hZvFQytGEe7v-BiiIxKE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "335752338771-53ltp3lmdqdm6rdl43b55aupeic0ugkb.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:335752338771:android:b4719bebe8ecd2b85d95a6",
+        "android_client_info": {
+          "package_name": "com.murawallwall.paper"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "335752338771-53ltp3lmdqdm6rdl43b55aupeic0ugkb.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDldXpc8NnSHa3hZvFQytGEe7v-BiiIxKE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "335752338771-53ltp3lmdqdm6rdl43b55aupeic0ugkb.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }
