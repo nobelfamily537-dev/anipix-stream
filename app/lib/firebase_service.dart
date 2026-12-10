@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 /// Firebase accounts + per-user plan/usage.
 ///
@@ -44,6 +45,40 @@ class FirebaseService {
     }
   }
 
+  /// Same Google account as the wallpaper app -> same UID -> same coins.
+  static Future<String?> signInWithGoogle() async {
+    final a = _auth;
+    if (a == null) return 'Firebase not ready';
+    try {
+      final g = GoogleSignIn(scopes: const ['email']);
+      final account = await g.signIn();
+      if (account == null) return 'cancelled';
+      final auth = await account.authentication;
+      final cred = GoogleAuthProvider.credential(
+        accessToken: auth.accessToken,
+        idToken: auth.idToken,
+      );
+      final user = await a.signInWithCredential(cred);
+      final u = user.user;
+      if (u != null) {
+        try {
+          await _db?.collection('users').doc(u.uid).set({
+            'name': u.displayName ?? '',
+            'email': u.email ?? '',
+            'createdAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+        } catch (_) {}
+      }
+      return null;
+    } catch (e) {
+      final t = e.toString();
+      if (t.contains('10') || t.contains('DEVELOPER_ERROR')) {
+        return 'Google Sign-In setup adhoora hai (SHA-1 Firebase mein add karo).';
+      }
+      return 'Google sign-in failed';
+    }
+  }
+
   static Future<String?> signIn(String mail, String pass) async {
     final a = _auth;
     if (a == null) return 'Firebase not ready';
@@ -73,6 +108,30 @@ class FirebaseService {
       return doc.data() ?? {};
     } catch (_) {
       return {};
+    }
+  }
+
+  /// Current coin balance (plain read — no listener, saves reads).
+  static Future<int> coins() async {
+    final p = await profile();
+    return (p['coins'] as num?)?.toInt() ?? 0;
+  }
+
+  /// Spends [amount] coins. Returns the new balance, or null on failure.
+  static Future<int?> spendCoins(int amount) async {
+    final db = _db;
+    final id = uid;
+    if (db == null || id.isEmpty) return null;
+    try {
+      final ref = db.collection('users').doc(id);
+      final doc = await ref.get();
+      final have = (doc.data()?['coins'] as num?)?.toInt() ?? 0;
+      if (have < amount) return null;
+      final next = have - amount;
+      await ref.update({'coins': next});
+      return next;
+    } catch (_) {
+      return null;
     }
   }
 
