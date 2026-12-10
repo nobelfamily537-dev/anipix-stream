@@ -4,7 +4,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 
 /// Web client id of the shared Firebase project (needed for Google idToken).
 const String kGoogleWebClientId =
-    '335752338771-qu7oj39rp9aajnsk4fikptn7eu10c395.apps.googleusercontent.com';
+    '335752338771-53ltp3lmdqdm6rdl43b55aupeic0ugkb.apps.googleusercontent.com';
 
 /// Firebase accounts + per-user plan/usage.
 ///
