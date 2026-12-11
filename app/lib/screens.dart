@@ -1636,7 +1636,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (!FirebaseService.ready || !FirebaseService.signedIn) return true;
     /* the owner is never charged */
     if (FirebaseService.isAdmin) return true;
-    final have = await FirebaseService.coins();
+    /* fail-open: if the wallet can't be read (missing doc, rules, offline)
+       the episode still plays — we never block video on a backend hiccup */
+    final prof = await FirebaseService.profile();
+    if (prof.isEmpty) return true;
+    final have = (prof['coins'] as num?)?.toInt() ?? 0;
     if (have >= 100) {
       final left = await FirebaseService.spendCoins(100);
       if (left != null) {
