@@ -15,11 +15,6 @@ import android.view.View;
 
 import androidx.annotation.NonNull;
 
-import com.startapp.sdk.ads.banner.Banner;
-import com.startapp.sdk.adsbase.Ad;
-import com.startapp.sdk.adsbase.StartAppAd;
-import com.startapp.sdk.adsbase.StartAppSDK;
-import com.startapp.sdk.adsbase.adlisteners.AdEventListener;
 
 import io.flutter.embedding.android.FlutterActivity;
 import io.flutter.embedding.engine.FlutterEngine;
@@ -54,13 +49,6 @@ public class MainActivity extends FlutterActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        /* Skip Start.io's GDPR consent popup: we report consent ourselves. */
-        try {
-            if (ADS_ON) {
-                StartAppSDK.setUserConsent(this, "pas", System.currentTimeMillis(), true);
-            }
-        } catch (Throwable ignored) {
-        }
         super.onCreate(savedInstanceState);
     }
 
@@ -72,9 +60,9 @@ public class MainActivity extends FlutterActivity {
         adsChannel
                 .setMethodCallHandler((call, result) -> {
                     if ("interstitial".equals(call.method)) {
-                        showFullScreen(StartAppAd.AdMode.AUTOMATIC, result);
+                        showFullScreen(null, result);
                     } else if ("rewarded".equals(call.method)) {
-                        showFullScreen(StartAppAd.AdMode.REWARDED_VIDEO, result);
+                        showFullScreen(null, result);
                     } else if ("pip".equals(call.method)) {
                         try {
                             boolean ok = enterPipMode();
@@ -159,32 +147,9 @@ public class MainActivity extends FlutterActivity {
         });
     }
 
-    private void showFullScreen(final StartAppAd.AdMode mode, final MethodChannel.Result result) {
-        if (!ADS_ON) {
-            result.success(false);
-            return;
-        }
-        try {
-            final StartAppAd ad = new StartAppAd(this);
-            ad.loadAd(mode, new AdEventListener() {
-                @Override
-                public void onReceiveAd(Ad received) {
-                    try {
-                        ad.showAd();
-                        result.success(true);
-                    } catch (Throwable t) {
-                        result.success(false);
-                    }
-                }
-
-                @Override
-                public void onFailedToReceiveAd(Ad failed) {
-                    result.success(false);
-                }
-            });
-        } catch (Throwable t) {
-            result.success(false);
-        }
+    private void showFullScreen(Object mode, final MethodChannel.Result result) {
+        /* ads are removed from this app */
+        result.success(false);
     }
 
     /* ---------------- picture in picture ---------------- */
@@ -433,7 +398,7 @@ public class MainActivity extends FlutterActivity {
         }
     }
 
-    /* ---------------- banner ---------------- */
+    /* ---------------- banner (ads removed) ---------------- */
 
     static class BannerFactory extends PlatformViewFactory {
         BannerFactory() {
@@ -443,45 +408,17 @@ public class MainActivity extends FlutterActivity {
         @NonNull
         @Override
         public PlatformView create(@NonNull Context context, int id, Object args) {
-            if (!ADS_ON) {
-                return new PlatformView() {
-                    @NonNull
-                    @Override
-                    public android.view.View getView() {
-                        return new android.view.View(context);
-                    }
-                    @Override
-                    public void dispose() {
-                    }
-                };
-            }
-            return new BannerView(context);
-        }
-    }
+            return new PlatformView() {
+                @NonNull
+                @Override
+                public android.view.View getView() {
+                    return new android.view.View(context);
+                }
 
-    static class BannerView implements PlatformView {
-        private final Banner banner;
-
-        BannerView(Context context) {
-            banner = new Banner(context);
-            try {
-                banner.loadAd(320, 50);
-            } catch (Throwable ignored) {
-            }
-        }
-
-        @NonNull
-        @Override
-        public View getView() {
-            return banner;
-        }
-
-        @Override
-        public void dispose() {
-            try {
-                banner.hideBanner();
-            } catch (Throwable ignored) {
-            }
+                @Override
+                public void dispose() {
+                }
+            };
         }
     }
 }
