@@ -1634,6 +1634,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// Costs 100 coins per episode (shared wallet with the wallpaper app).
   Future<bool> _checkCoins() async {
     if (!FirebaseService.ready || !FirebaseService.signedIn) return true;
+    /* the owner is never charged */
+    if (FirebaseService.isAdmin) return true;
     final have = await FirebaseService.coins();
     if (have >= 100) {
       final left = await FirebaseService.spendCoins(100);
@@ -2128,160 +2130,83 @@ class AuthScreen extends StatefulWidget {
 }
 
 class _AuthScreenState extends State<AuthScreen> {
-  bool _signup = false;
-  final _name = TextEditingController();
-  final _email = TextEditingController();
-  final _pass = TextEditingController();
-  final _pass2 = TextEditingController();
   String? _error;
   bool _busy = false;
 
-  @override
-  void dispose() {
-    _name.dispose();
-    _email.dispose();
-    _pass.dispose();
-    _pass2.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
+  Future<void> _google() async {
     setState(() {
       _busy = true;
       _error = null;
     });
-    String? err;
-    if (_signup) {
-      if (_pass.text != _pass2.text) {
-        err = 'Passwords do not match.';
-      } else {
-        err = await Store.i.signUp(_name.text, _email.text, _pass.text);
-      }
-    } else {
-      err = await Store.i.signIn(_email.text, _pass.text);
-    }
+    final err = await FirebaseService.signInWithGoogle();
     if (!mounted) return;
     setState(() {
       _busy = false;
-      _error = err;
+      _error = (err == null || err == 'cancelled') ? null : err;
     });
-    if (err == null) Navigator.of(context).pop(true);
+    if (err == null && mounted) Navigator.of(context).pop(true);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_signup ? 'Create account' : 'Sign in')),
+      appBar: AppBar(title: const Text('Sign in')),
       body: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(20, 40, 20, 30),
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: _TabButton(
-                  label: 'Sign in',
-                  on: !_signup,
-                  onTap: () => setState(() {
-                    _signup = false;
-                    _error = null;
-                  }),
-                ),
+          Center(
+            child: Container(
+              width: 74,
+              height: 74,
+              decoration: BoxDecoration(
+                color: kBrand.withOpacity(0.14),
+                borderRadius: BorderRadius.circular(20),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _TabButton(
-                  label: 'Sign up',
-                  on: _signup,
-                  onTap: () => setState(() {
-                    _signup = true;
-                    _error = null;
-                  }),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 22),
-          if (_signup) ...[
-            TextField(
-              controller: _name,
-              style: const TextStyle(fontSize: 13.5),
-              decoration: const InputDecoration(hintText: 'Username'),
+              child: const Icon(Icons.play_circle_fill, color: kBrand, size: 40),
             ),
-            const SizedBox(height: 12),
-          ],
-          TextField(
-            controller: _email,
-            keyboardType: TextInputType.emailAddress,
-            style: const TextStyle(fontSize: 13.5),
-            decoration: const InputDecoration(hintText: 'Email'),
           ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _pass,
-            obscureText: true,
-            style: const TextStyle(fontSize: 13.5),
-            decoration: const InputDecoration(hintText: 'Password'),
-          ),
-          if (_signup) ...[
-            const SizedBox(height: 12),
-            TextField(
-              controller: _pass2,
-              obscureText: true,
-              style: const TextStyle(fontSize: 13.5),
-              decoration: const InputDecoration(hintText: 'Confirm password'),
-            ),
-          ],
-          if (_error != null) ...[
-            const SizedBox(height: 14),
-            Text(_error!, style: const TextStyle(color: Color(0xFFFF9D9D), fontSize: 12.5)),
-          ],
           const SizedBox(height: 20),
+          const Text('AniPix Stream',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 6),
+          const Text(
+            'Google se sign in karo. Coins dono apps mein same account se share hote hain.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12.5, color: kMuted, height: 1.5),
+          ),
+          const SizedBox(height: 30),
           SizedBox(
-            height: 46,
-            child: ElevatedButton(
+            height: 48,
+            child: ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
                 backgroundColor: kBrand,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                foregroundColor: Colors.black,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
               ),
-              onPressed: _busy ? null : _submit,
-              child: _busy
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : Text(_signup ? 'Create account' : 'Sign in'),
+              icon: const Icon(Icons.account_circle, size: 20),
+              label: Text(_busy ? 'Signing in…' : 'Continue with Google',
+                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
+              onPressed: _busy ? null : _google,
             ),
           ),
-          const SizedBox(height: 14),
-          SizedBox(
-            height: 46,
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: kLine),
-                foregroundColor: kText,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          if (_error != null) ...[
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFF3A1B1B),
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(color: const Color(0xFF6B2A2A)),
               ),
-              icon: const Icon(Icons.account_circle, size: 19),
-              label: const Text('Continue with Google',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-              onPressed: _busy
-                  ? null
-                  : () async {
-                      setState(() {
-                        _busy = true;
-                        _error = null;
-                      });
-                      final err = await FirebaseService.signInWithGoogle();
-                      if (!mounted) return;
-                      setState(() {
-                        _busy = false;
-                        _error = (err == null || err == 'cancelled') ? null : err;
-                      });
-                      if (err == null && mounted) Navigator.of(context).pop(true);
-                    },
+              child: Text(_error!,
+                  style: const TextStyle(fontSize: 11.5, color: Color(0xFFFFB4B4), height: 1.45)),
             ),
-          ),
-          const SizedBox(height: 14),
+          ],
+          const SizedBox(height: 22),
           const Text(
-            'Coins dono apps mein same account se share hote hain.',
+            'Sign in karne se tumhare coins, watchlist aur history sab same account par save rehte hain.',
+            textAlign: TextAlign.center,
             style: TextStyle(fontSize: 11, color: kMuted, height: 1.5),
           ),
         ],
@@ -2289,34 +2214,6 @@ class _AuthScreenState extends State<AuthScreen> {
     );
   }
 }
-
-class _TabButton extends StatelessWidget {
-  final String label;
-  final bool on;
-  final VoidCallback onTap;
-  const _TabButton({required this.label, required this.on, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 40,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: on ? kBrand : kSurface2,
-          borderRadius: BorderRadius.circular(9),
-          border: Border.all(color: on ? kBrand : kLine),
-        ),
-        child: Text(label,
-            style: TextStyle(
-                fontSize: 13, fontWeight: FontWeight.w700, color: on ? Colors.white : kMuted)),
-      ),
-    );
-  }
-}
-
-/* --------------------------------------------------------------- profile */
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
