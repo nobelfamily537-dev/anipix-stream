@@ -11,7 +11,7 @@ import sys
 BASE = 'app/android/app'
 STARTAPP_ID = '210979717'
 # ads are off in the app right now — flip to True to ship Start.io again
-STARTAPP_ENABLED = True
+STARTAPP_ENABLED = False
 # same Firebase project as the wallpaper app -> same UID -> shared coins
 # flip to 'com.murawall.stream' once google-services.json lists that package
 APP_ID = 'com.murawall.stream'
@@ -135,7 +135,7 @@ def patch_manifest():
                    r'\1\n            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"',
                    m, count=1)
         print('configChanges added for PiP')
-    if 'com.startapp.sdk.APPLICATION_ID' not in m:
+    if STARTAPP_ENABLED and 'com.startapp.sdk.APPLICATION_ID' not in m:
         m = re.sub(r'(<application[^>]*>)',
                    r'\1\n        <meta-data android:name="com.startapp.sdk.APPLICATION_ID" '
                    r'android:value="%s" />' % STARTAPP_ID, m, count=1)
