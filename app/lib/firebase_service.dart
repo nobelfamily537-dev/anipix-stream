@@ -6,6 +6,9 @@ import 'package:google_sign_in/google_sign_in.dart';
 const String kGoogleWebClientId =
     '335752338771-53ltp3lmdqdm6rdl43b55aupeic0ugkb.apps.googleusercontent.com';
 
+/// Admin account — never charged coins, sees the admin console.
+const String kAdminEmail = 'animeloverclipedits@gmail.com';
+
 /// Firebase accounts + per-user plan/usage.
 ///
 /// Everything is wrapped so the app keeps working on the local store if
@@ -19,6 +22,10 @@ class FirebaseService {
   static String get uid => _auth?.currentUser?.uid ?? '';
   static String get email => _auth?.currentUser?.email ?? '';
   static bool get signedIn => _auth?.currentUser != null;
+
+  static bool get isAdmin =>
+      (email.toLowerCase() == kAdminEmail) ||
+      ((_auth?.currentUser?.email ?? '').toLowerCase() == kAdminEmail);
 
   /// Returns null on success, or an error message.
   static Future<String?> signUp(String name, String mail, String pass) async {
@@ -76,10 +83,16 @@ class FirebaseService {
       return null;
     } catch (e) {
       final t = e.toString();
-      if (t.contains('10') || t.contains('DEVELOPER_ERROR')) {
-        return 'Google Sign-In setup adhoora hai (SHA-1 Firebase mein add karo).';
+      if (t.contains('ApiException: 10') || t.contains('DEVELOPER_ERROR')) {
+        return 'Setup error 10: Firebase mein SHA-1 match nahi kar raha.';
       }
-      return 'Google sign-in failed';
+      if (t.contains('ApiException: 12500')) {
+        return 'Google Sign-In configure nahi hai (Firebase console check karo).';
+      }
+      if (t.contains('network')) {
+        return 'Internet issue — dobara try karo.';
+      }
+      return 'Google sign-in failed: ${t.length > 160 ? t.substring(0, 160) : t}';
     }
   }
 
