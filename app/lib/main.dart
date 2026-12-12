@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ads.dart';
 import 'api.dart';
@@ -50,7 +51,84 @@ class _AniPixAppState extends State<AniPixApp> {
       if (mounted) setState(() => _splash = false);
       Ads.interstitial();          /* app open ad */
       _checkUpdate();
+      _showIntroIfNeeded();
     });
+  }
+
+  /// One-time explainer: how coins work (wallpaper app + ads).
+  Future<void> _showIntroIfNeeded() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool('coins_intro_seen') == true) return;
+    if (!mounted) return;
+    var hinglish = true;
+    final done = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          backgroundColor: kSurface,
+          title: Row(
+            children: [
+              const Icon(Icons.monetization_on, color: kBrand, size: 20),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text('Coins kaise kaam karte hain',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                hinglish
+                    ? '1. Hamari wallpaper app download karo\n'
+                        '2. Wahan ads dekh ke coins kamao\n'
+                        '3. Wahi coins yahan dikhenge (same Google account)\n'
+                        '4. Har episode kholne par 100 coins lagte hain'
+                    : '1. Download our wallpaper app\n'
+                        '2. Watch ads there to earn coins\n'
+                        '3. The same coins show up here (same Google account)\n'
+                        '4. Each episode costs 100 coins',
+                style: const TextStyle(fontSize: 12.5, height: 1.6, color: kText),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(color: kBrand.withOpacity(0.6)),
+                        foregroundColor: kBrand,
+                        padding: const EdgeInsets.symmetric(vertical: 9),
+                      ),
+                      onPressed: () => setLocal(() => hinglish = !hinglish),
+                      child: Text(hinglish ? 'English' : 'Hinglish',
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: kBrand,
+                        foregroundColor: Colors.black,
+                        padding: const EdgeInsets.symmetric(vertical: 9),
+                      ),
+                      onPressed: () => Navigator.pop(ctx, true),
+                      child: const Text('OK',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (done == true) await prefs.setBool('coins_intro_seen', true);
   }
 
   Future<void> _checkUpdate() async {
