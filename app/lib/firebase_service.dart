@@ -23,6 +23,10 @@ class FirebaseService {
   static String get email => _auth?.currentUser?.email ?? '';
   static bool get signedIn => _auth?.currentUser != null;
 
+  static String get displayName => _auth?.currentUser?.displayName ?? '';
+
+  static String get photoUrl => _auth?.currentUser?.photoURL ?? '';
+
   static bool get isAdmin =>
       (email.toLowerCase() == kAdminEmail) ||
       ((_auth?.currentUser?.email ?? '').toLowerCase() == kAdminEmail);
@@ -125,6 +129,29 @@ class FirebaseService {
       return doc.data() ?? {};
     } catch (_) {
       return {};
+    }
+  }
+
+  /// Name / photo the user chose in the app.
+  static Future<bool> updateProfileFields({String? name, String? photo}) async {
+    final db = _db;
+    final a = _auth;
+    final id = uid;
+    if (db == null || id.isEmpty) return false;
+    try {
+      final data = <String, dynamic>{};
+      if (name != null) data['name'] = name;
+      if (photo != null) data['photo'] = photo;
+      if (data.isEmpty) return true;
+      await db.collection('users').doc(id).set(data, SetOptions(merge: true));
+      if (name != null && a?.currentUser != null) {
+        try {
+          await a!.currentUser!.updateDisplayName(name);
+        } catch (_) {}
+      }
+      return true;
+    } catch (_) {
+      return false;
     }
   }
 
