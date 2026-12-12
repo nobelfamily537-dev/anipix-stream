@@ -1,5 +1,7 @@
+import 'dart:ui' as ui;
 import 'dart:io';
 import 'dart:async';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -1408,6 +1410,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
     Api.countView(_episode.id);
     /* daily limit check, then the 5-minute watch timer */
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      /* every video needs a signed-in account (coins live on it) */
+      if (!FirebaseService.signedIn) {
+        await Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const AuthScreen()),
+        );
+        if (!mounted) return;
+        if (!FirebaseService.signedIn) {
+          Navigator.of(context).maybePop();
+          return;
+        }
+      }
       final allowed = await _checkDailyLimit() && await _checkCoins();
       if (!mounted) return;
       if (!allowed) {
@@ -2227,27 +2240,177 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  Map<String, dynamic> _prof = {};
+  bool _loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    final p = await FirebaseService.profile();
+    if (!mounted) return;
+    setState(() {
+      _prof = p;
+      _loaded = true;
+    });
+  }
+
   Future<void> _auth() async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AuthScreen()));
-    setState(() {});
+    await _refresh();
+  }
+
+  String get _name {
+    final n = (_prof['name'] ?? '').toString().trim();
+    if (n.isNotEmpty) return n;
+    final d = FirebaseService.displayName;
+    if (d.isNotEmpty) return d;
+    return 'AniPix user';
+  }
+
+  String get _photo => (_prof['photo'] ?? '').toString();
+
+  int get _coins => (_prof['coins'] as num?)?.toInt() ?? 0;
+
+  Future<void> _editProfile() async {
+    final nameCtrl = TextEditingController(text: _name);
+    String photo = _photo;
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: kSurface,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => Padding(
+          padding: EdgeInsets.fromLTRB(18, 18, 18, MediaQuery.of(ctx).viewInsets.bottom + 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Edit profile', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 14),
+              Center(
+                child: GestureDetector(
+                  onTap: () async {
+                    final picked = await FilePicker.platform.pickFiles(type: FileType.image);
+                    final path = picked?.files.single.path;
+                    if (path == null) return;
+                    final b64 = await _shrinkToBase64(path);
+                    if (b64 != null) setLocal(() => photo = b64);
+                  },
+                  child: Stack(
+                    alignment: Alignment.bottomRight,
+                    children: [
+                      _avatar(photo: photo, size: 84),
+                      Container(
+                        padding: const EdgeInsets.all(5),
+                        decoration: const BoxDecoration(color: kBrand, shape: BoxShape.circle),
+                        child: const Icon(Icons.camera_alt, size: 13, color: Colors.black),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Center(
+                child: Text('Photo change karne ke liye tap karo',
+                    style: TextStyle(fontSize: 10.5, color: kMuted)),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: nameCtrl,
+                style: const TextStyle(fontSize: 13),
+                decoration: const InputDecoration(labelText: 'Name', isDense: true),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                height: 44,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: kBrand,
+                    foregroundColor: Colors.black,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('Save', style: TextStyle(fontWeight: FontWeight.w800)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (saved != true) return;
+    final ok = await FirebaseService.updateProfileFields(
+      name: nameCtrl.text.trim(),
+      photo: photo,
+    );
+    if (!mounted) return;
+    if (ok) {
+      await _refresh();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profile updated'), duration: Duration(seconds: 2)),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Update failed — try again'), duration: Duration(seconds: 3)),
+      );
+    }
+  }
+
+  Widget _avatar({String? photo, double size = 60}) {
+    final src = photo ?? _photo;
+    final google = FirebaseService.photoUrl;
+    Widget child;
+    if (src.startsWith('data:image')) {
+      try {
+        child = Image.memory(
+          base64Decode(src.substring(src.indexOf(',') + 1)),
+          fit: BoxFit.cover,
+          width: size,
+          height: size,
+        );
+      } catch (_) {
+        child = Icon(Icons.person, size: size * 0.5, color: kMuted);
+      }
+    } else if (google.isNotEmpty) {
+      child = Image.network(google, fit: BoxFit.cover, width: size, height: size,
+          errorBuilder: (_, __, ___) => Icon(Icons.person, size: size * 0.5, color: kMuted));
+    } else {
+      child = Icon(Icons.person, size: size * 0.5, color: kMuted);
+    }
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: kSurface2,
+        border: Border.all(color: kBrand.withOpacity(0.6), width: 2),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: child,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final user = Store.i.user;
-    final lib = LibScope.of(context).library;
+    final signedIn = FirebaseService.signedIn;
 
-    if (user == null) {
+    if (!signedIn) {
       return Scaffold(
         appBar: AppBar(title: const Text('Profile')),
         body: EmptyState(
           icon: Icons.person_outline,
           title: 'You are not signed in',
-          message: 'Sign in to keep your watchlist and history on this device.',
+          message: 'Sign in to keep your watchlist, history and coins on this account.',
           action: ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: kBrand, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: kBrand, foregroundColor: Colors.black),
             onPressed: _auth,
-            child: const Text('Sign in'),
+            child: const Text('Sign in with Google'),
           ),
         ),
       );
@@ -2255,203 +2418,149 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     final history = Store.i.history;
     final watchlist = Store.i.watchlist;
-    final name = (user['name'] ?? 'User').toString();
-    final email = (user['email'] ?? '').toString();
 
     return Scaffold(
       appBar: AppBar(title: const Text('Profile')),
       body: ListView(
+        padding: const EdgeInsets.only(bottom: 28),
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 28,
-                  backgroundColor: kBrand,
-                  child: Text(name.isEmpty ? 'U' : name[0].toUpperCase(),
-                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Colors.white)),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                      const SizedBox(height: 2),
-                      Text(email, style: const TextStyle(fontSize: 12, color: kMuted)),
-                    ],
-                  ),
-                ),
-                TextButton(
-                  onPressed: () async {
-                    await Store.i.signOut();
-                    setState(() {});
-                  },
-                  child: const Text('Sign out', style: TextStyle(color: kBrand, fontSize: 12.5)),
-                ),
-              ],
-            ),
-          ),
-          const SectionTitle('Continue watching'),
-          if (history.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: Text('Nothing watched yet.', style: TextStyle(fontSize: 12.5, color: kMuted)),
-            )
-          else
-            SizedBox(
-              height: 190,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: history.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 12),
-                itemBuilder: (context, i) {
-                  final h = history[i];
-                  final p = lib?.byId((h['pid'] ?? '').toString());
-                  if (p == null) return const SizedBox.shrink();
-                  final eps = lib!.episodesOf(p.id);
-                  final idx = eps.indexWhere(
-                      (e) => e.season == (h['season'] ?? 1) && e.n == (h['n'] ?? 1));
-                  return GestureDetector(
-                    onTap: idx < 0
-                        ? null
-                        : () => Navigator.of(context).push(MaterialPageRoute(
-                              builder: (_) => PlayerScreen(playlist: p, episodes: eps, index: idx),
-                            )),
-                    child: SizedBox(
-                      width: 150,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(9),
-                            child: AspectRatio(
-                              aspectRatio: 16 / 9,
-                              child: AppImage(src: p.thumb, fallback: Container(color: kSurface2)),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(p.title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                          Text('S${h['season']} E${h['n']}',
-                              style: const TextStyle(fontSize: 10.5, color: kMuted)),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          SectionTitle('Watchlist (${watchlist.length})'),
-          if (watchlist.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: Text('Nothing saved yet.', style: TextStyle(fontSize: 12.5, color: kMuted)),
-            )
-          else
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Wrap(
-                spacing: 12,
-                runSpacing: 16,
+          const SizedBox(height: 8),
+          Center(
+            child: GestureDetector(
+              onTap: _editProfile,
+              child: Stack(
+                alignment: Alignment.bottomRight,
                 children: [
-                  for (final id in watchlist)
-                    if (lib?.byId(id) != null)
-                      PosterCard(
-                        playlist: lib!.byId(id)!,
-                        width: 108,
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => PlaylistScreen(playlistId: id)),
-                        ),
-                      ),
+                  _avatar(size: 84),
+                  Container(
+                    padding: const EdgeInsets.all(5),
+                    decoration: const BoxDecoration(color: kBrand, shape: BoxShape.circle),
+                    child: const Icon(Icons.edit, size: 12, color: Colors.black),
+                  ),
                 ],
               ),
             ),
-          const SizedBox(height: 24),
-          Container(
-            margin: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: kSurface2,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: kLine),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          ),
+          const SizedBox(height: 10),
+          Text(_name,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 3),
+          Text(FirebaseService.email,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 11, color: kMuted)),
+          const SizedBox(height: 14),
+
+          /* coins + counts */
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
               children: [
-                const Text('❤️  Support AniPix Stream',
-                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 4),
-                const Text('Server aur bandwidth ka kharcha aapke support se chalta hai.',
-                    style: TextStyle(fontSize: 11.5, color: kMuted, height: 1.4)),
-                const SizedBox(height: 10),
-                Center(
-                  child: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
-                    child: QrImageView(
-                      data: upiLink(note: 'AniPix support'),
-                      size: 150,
-                      backgroundColor: Colors.white,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: kSurface,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: kLine),
-                        ),
-                        child: const SelectableText('lavkushkumar3258@naviaxis',
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kBrand)),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      icon: const Icon(Icons.copy, size: 17, color: kMuted),
-                      onPressed: () {
-                        Clipboard.setData(
-                            const ClipboardData(text: 'lavkushkumar3258@naviaxis'));
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('UPI ID copied'), duration: Duration(seconds: 2)),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                const Text('UPI app mein daal kar payment karo — koi minimum nahi.',
-                    style: TextStyle(fontSize: 10.5, color: kMuted)),
+                _stat('Coins', '$_coins', Icons.monetization_on_outlined),
+                const SizedBox(width: 10),
+                _stat('Watchlist', '${watchlist.length}', Icons.bookmark_border),
+                const SizedBox(width: 10),
+                _stat('History', '${history.length}', Icons.history),
               ],
             ),
           ),
-          ListTile(
-            leading: const Icon(Icons.video_library_outlined, color: kMuted, size: 20),
-            title: const Text('My Videos', style: TextStyle(fontSize: 13.5)),
-            subtitle: const Text('Phone ki videos app mein chalao', style: TextStyle(fontSize: 11, color: kMuted)),
-            trailing: const Icon(Icons.chevron_right, color: kMuted, size: 18),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const MyVideosScreen()),
+          const SizedBox(height: 8),
+          Center(
+            child: TextButton(
+              onPressed: _editProfile,
+              child: const Text('Edit name / photo',
+                  style: TextStyle(fontSize: 11.5, color: kBrand, fontWeight: FontWeight.w700)),
             ),
           ),
+
+          /* how to earn coins */
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: kBrand.withOpacity(0.08),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: kBrand.withOpacity(0.4)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.monetization_on, size: 17, color: kBrand),
+                      const SizedBox(width: 7),
+                      const Text('How to earn coins',
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Download our wallpaper app, watch ads there and earn coins. '
+                    'The same coins are used here to open episodes.',
+                    style: TextStyle(fontSize: 11.5, color: kText, height: 1.5),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Hamari wallpaper app download karo, wahan ads dekh ke coins kamao. '
+                    'Wahi coins yahan episode kholne mein lagte hain.',
+                    style: TextStyle(fontSize: 11.5, color: kMuted, height: 1.5),
+                  ),
+                  const SizedBox(height: 10),
+                  GestureDetector(
+                    onTap: () => launchUrl(Uri.parse('https://anipix.itch.io/anipix'),
+                        mode: LaunchMode.externalApplication),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: kBrand,
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: const Text('Download wallpaper app',
+                          style: TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w800, color: Colors.black)),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  GestureDetector(
+                    onTap: () => launchUrl(Uri.parse('https://t.me/Anipix_stream'),
+                        mode: LaunchMode.externalApplication),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(color: kBrand.withOpacity(0.6)),
+                      ),
+                      child: const Text('Join our Telegram channel',
+                          style: TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w700, color: kBrand)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 12),
+
+          /* advertise */
           ListTile(
             leading: const Icon(Icons.campaign_outlined, color: kMuted, size: 20),
             title: const Text('Advertise with us', style: TextStyle(fontSize: 13.5)),
-            subtitle: const Text('Apna banner app par lagwao', style: TextStyle(fontSize: 11, color: kMuted)),
+            subtitle: const Text(
+              'Banner/video ad pricing, UPI payment, contact @lovelyanime_admin',
+              style: TextStyle(fontSize: 11, color: kMuted),
+            ),
             trailing: const Icon(Icons.chevron_right, color: kMuted, size: 18),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const AdvertiseScreen()),
             ),
           ),
+
           ListTile(
             leading: const Icon(Icons.support_agent, color: kMuted, size: 20),
             title: const Text('Contact support', style: TextStyle(fontSize: 13.5)),
@@ -2461,42 +2570,70 @@ class _ProfileScreenState extends State<ProfileScreen> {
               MaterialPageRoute(builder: (_) => const SupportScreen()),
             ),
           ),
-          if (Store.i.isAdmin)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: kBrand.withOpacity(0.16),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: kBrand.withOpacity(0.5)),
-                ),
-                child: const Text('ADMIN',
-                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: kBrand)),
+
+          if (FirebaseService.isAdmin)
+            ListTile(
+              leading: const Icon(Icons.admin_panel_settings, color: kBrand, size: 20),
+              title: const Text('Admin console',
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+              subtitle: const Text('Playlists, episodes, ads, posts',
+                  style: TextStyle(fontSize: 11, color: kMuted)),
+              trailing: const Icon(Icons.chevron_right, color: kMuted, size: 18),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const AdminScreen()),
               ),
             ),
+
           ListTile(
-            leading: const Icon(Icons.admin_panel_settings_outlined, color: kMuted, size: 20),
-            title: const Text('Admin console', style: TextStyle(fontSize: 13.5)),
-            subtitle: const Text('Add episodes from the app', style: TextStyle(fontSize: 11, color: kMuted)),
-            trailing: const Icon(Icons.chevron_right, color: kMuted, size: 18),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const AdminScreen()),
-            ),
+            leading: const Icon(Icons.logout, color: kMuted, size: 20),
+            title: const Text('Sign out', style: TextStyle(fontSize: 13.5)),
+            onTap: () async {
+              await FirebaseService.signOut();
+              await Store.i.signOut();
+              if (mounted) setState(() => _prof = {});
+            },
           ),
-          const SizedBox(height: 18),
-          Center(
-            child: Text('AniPix Stream · v$kAppVersion',
-                style: const TextStyle(fontSize: 11, color: Color(0xFF5C5C6B))),
-          ),
-          const SizedBox(height: 30),
         ],
+      ),
+    );
+  }
+
+  Widget _stat(String label, String value, IconData icon) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          color: kSurface2,
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(color: kLine),
+        ),
+        child: Column(
+          children: [
+            Icon(icon, size: 15, color: kMuted),
+            const SizedBox(height: 5),
+            Text(value,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: kBrand)),
+            const SizedBox(height: 2),
+            Text(label, style: const TextStyle(fontSize: 9.5, color: kMuted)),
+          ],
+        ),
       ),
     );
   }
 }
 
-/* --------------------------------------------------------------- support */
+Future<String?> _shrinkToBase64(String path) async {
+  try {
+    final raw = await File(path).readAsBytes();
+    final codec = await ui.instantiateImageCodec(raw, targetWidth: 256);
+    final frame = await codec.getNextFrame();
+    final data = await frame.image.toByteData(format: ui.ImageByteFormat.png);
+    if (data == null) return null;
+    return 'data:image/png;base64,${base64Encode(data.buffer.asUint8List())}';
+  } catch (_) {
+    return null;
+  }
+}
 
 class MyVideosScreen extends StatefulWidget {
   const MyVideosScreen({super.key});
