@@ -1422,7 +1422,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           return;
         }
       }
-      final allowed = await _checkDailyLimit() && await _checkCoins();
+      final allowed = await _checkDailyLimit() && await _checkCoins(_episode.id);
       if (!mounted) return;
       if (!allowed) {
         Navigator.of(context).maybePop();
@@ -1646,7 +1646,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   /// Costs 100 coins per episode (shared wallet with the wallpaper app).
-  Future<bool> _checkCoins() async {
+  Future<bool> _checkCoins(String episodeId) async {
     if (!FirebaseService.ready || !FirebaseService.signedIn) return true;
     /* the owner is never charged */
     if (FirebaseService.isAdmin) return true;
@@ -1654,10 +1654,25 @@ class _PlayerScreenState extends State<PlayerScreen> {
        the episode still plays — we never block video on a backend hiccup */
     final prof = await FirebaseService.profile();
     if (prof.isEmpty) return true;
+
+    /* already unlocked in the last 24h -> free */
+    if (FirebaseService.isUnlocked(prof, episodeId)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Ye episode 24 ghante ke liye khula hua hai — coins nahi lagenge'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+      return true;
+    }
+
     final have = (prof['coins'] as num?)?.toInt() ?? 0;
     if (have >= 100) {
       final left = await FirebaseService.spendCoins(100);
       if (left != null) {
+        await FirebaseService.markUnlocked(prof, episodeId);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
