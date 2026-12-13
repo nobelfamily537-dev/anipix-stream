@@ -155,6 +155,40 @@ class FirebaseService {
     }
   }
 
+  /// Episode id -> millis when it was unlocked (free for 24h).
+  static Map<String, int> unlocksOf(Map<String, dynamic> prof) {
+    final raw = prof['unlocks'];
+    if (raw is! Map) return {};
+    final out = <String, int>{};
+    raw.forEach((k, v) {
+      if (v is num) out[k.toString()] = v.toInt();
+    });
+    return out;
+  }
+
+  static bool isUnlocked(Map<String, dynamic> prof, String episodeId) {
+    final at = unlocksOf(prof)[episodeId];
+    if (at == null) return false;
+    return DateTime.now().millisecondsSinceEpoch - at < 24 * 60 * 60 * 1000;
+  }
+
+  static Future<void> markUnlocked(Map<String, dynamic> prof, String episodeId) async {
+    final db = _db;
+    final id = uid;
+    if (db == null || id.isEmpty) return;
+    final map = unlocksOf(prof);
+    map[episodeId] = DateTime.now().millisecondsSinceEpoch;
+    /* keep the map small */
+    final keep = map.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    final trimmed = <String, int>{};
+    for (final e in keep.take(60)) {
+      trimmed[e.key] = e.value;
+    }
+    try {
+      await db.collection('users').doc(id).update({'unlocks': trimmed});
+    } catch (_) {}
+  }
+
   /// Current coin balance (plain read — no listener, saves reads).
   static Future<int> coins() async {
     final p = await profile();
