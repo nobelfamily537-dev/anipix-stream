@@ -59,6 +59,7 @@ class Playlist {
   final String desc;
   final String type;
   final String studio;
+  final String status;
   final String dub; // sub | official | fan
   final int year;
   final double rating;
@@ -75,6 +76,7 @@ class Playlist {
     required this.desc,
     required this.type,
     required this.studio,
+    this.status = '',
     required this.dub,
     required this.year,
     required this.rating,
@@ -92,6 +94,7 @@ class Playlist {
         desc: (j['desc'] ?? '').toString(),
         type: (j['type'] ?? 'TV').toString(),
         studio: (j['studio'] ?? '').toString(),
+        status: (j['status'] ?? '').toString(),
         dub: (j['dub'] ?? 'sub').toString(),
         year: (j['year'] as num?)?.toInt() ?? 0,
         rating: (j['rating'] as num?)?.toDouble() ?? 0,
