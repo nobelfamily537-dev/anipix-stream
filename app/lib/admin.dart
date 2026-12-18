@@ -754,6 +754,7 @@ class _PlaylistsTabState extends State<_PlaylistsTab> with AutomaticKeepAliveCli
     final banner = TextEditingController(text: existing?.banner ?? '');
     final audio = TextEditingController(text: existing?.audio.join(', ') ?? 'Hindi');
     final studioCtrl = TextEditingController(text: existing?.studio ?? '');
+    String statusSel = existing?.status ?? '';
     String dub = existing?.dub ?? 'official';
     bool featured = existing?.featured ?? false;
 
@@ -822,6 +823,7 @@ class _PlaylistsTabState extends State<_PlaylistsTab> with AutomaticKeepAliveCli
                       'rating': double.tryParse(rating.text) ?? 0,
                       'type': existing?.type ?? 'TV',
                       'studio': studioCtrl.text.trim(),
+                      'status': statusSel,
                       'genres': genres.text.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList(),
                       'audio': audio.text.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList(),
                       'dub': dub,
