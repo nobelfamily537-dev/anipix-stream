@@ -206,6 +206,45 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
 
         if (_update != null) UpdateBanner(info: _update!),
+        Builder(builder: (context) {
+          final scope = LibScope.of(context);
+          final offline = scope.error != null && scope.library == null;
+          if (!offline) return const SizedBox.shrink();
+          return Container(
+            margin: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFF3A2A12),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFF7A5A24)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.wifi_off, size: 16, color: Color(0xFFFFC06B)),
+                const SizedBox(width: 9),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Internet nahi hai / No internet',
+                          style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFFFFD79A))),
+                      SizedBox(height: 2),
+                      Text('Videos tab se downloaded videos dekho.',
+                          style: TextStyle(fontSize: 10.5, color: Color(0xFFD9B87E))),
+                    ],
+                  ),
+                ),
+                GestureDetector(
+                  onTap: () => scope.reload(),
+                  child: const Icon(Icons.refresh, size: 17, color: Color(0xFFFFC06B)),
+                ),
+              ],
+            ),
+          );
+        }),
         if (layout.announcement.trim().isNotEmpty)
           Container(
             margin: const EdgeInsets.fromLTRB(14, 10, 14, 0),
@@ -388,12 +427,17 @@ class _HeroSlides extends StatefulWidget {
   State<_HeroSlides> createState() => _HeroSlidesState();
 }
 
-class _HeroSlidesState extends State<_HeroSlides> {
+class _HeroSlidesState extends State<_HeroSlides> with SingleTickerProviderStateMixin {
   final _pc = PageController(viewportFraction: 1.0);
   int _page = 0;
+  late final AnimationController _ken = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 9),
+  )..repeat(reverse: true);
 
   @override
   void dispose() {
+    _ken.dispose();
     _pc.dispose();
     super.dispose();
   }
@@ -454,11 +498,18 @@ class _HeroSlidesState extends State<_HeroSlides> {
                       DecoratedBox(
                         decoration: BoxDecoration(color: Colors.black.withOpacity(0.35)),
                       ),
-                      AppImage(
-                        src: image,
-                        fit: BoxFit.contain,
-                        cacheWidth: 1200,
-                        fallback: const SizedBox.shrink(),
+                      AnimatedBuilder(
+                        animation: _ken,
+                        builder: (context, child) => Transform.scale(
+                          scale: 1.0 + 0.06 * _ken.value,
+                          child: child,
+                        ),
+                        child: AppImage(
+                          src: image,
+                          fit: BoxFit.contain,
+                          cacheWidth: 1200,
+                          fallback: const SizedBox.shrink(),
+                        ),
                       ),
                       DecoratedBox(
                         decoration: BoxDecoration(
@@ -850,10 +901,13 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
               children: [
                 AspectRatio(
                   aspectRatio: 16 / 9,
-                  child: AppImage(
-                    src: playlist.banner.isNotEmpty ? playlist.banner : playlist.thumb,
-                    cacheWidth: 900,
-                    fallback: Container(color: Colors.black),
+                  child: Hero(
+                    tag: 'poster_${playlist.id}',
+                    child: AppImage(
+                      src: playlist.banner.isNotEmpty ? playlist.banner : playlist.thumb,
+                      cacheWidth: 900,
+                      fallback: Container(color: Colors.black),
+                    ),
                   ),
                 ),
                 Positioned.fill(
