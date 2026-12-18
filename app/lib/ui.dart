@@ -137,7 +137,7 @@ class CategoryChip extends StatelessWidget {
   }
 }
 
-class PosterCard extends StatelessWidget {
+class PosterCard extends StatefulWidget {
   final Playlist playlist;
   final VoidCallback onTap;
   final double width;
@@ -145,48 +145,96 @@ class PosterCard extends StatelessWidget {
   const PosterCard({super.key, required this.playlist, required this.onTap, this.width = 132});
 
   @override
+  State<PosterCard> createState() => _PosterCardState();
+}
+
+class _PosterCardState extends State<PosterCard> {
+  bool _down = false;
+
+  @override
   Widget build(BuildContext context) {
+    final p = widget.playlist;
+    final status = p.status.trim();
+
     return GestureDetector(
-      onTap: onTap,
-      child: SizedBox(
-        width: width,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: AspectRatio(
-                aspectRatio: 2 / 3,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    AppImage(src: playlist.thumb),
-                    Positioned(
-                      right: 6,
-                      top: 6,
-                      child: HindiBadge(
-                        label: playlist.audio.isNotEmpty ? playlist.audio.first : playlist.dubLabel,
+      onTapDown: (_) => setState(() => _down = true),
+      onTapUp: (_) => setState(() => _down = false),
+      onTapCancel: () => setState(() => _down = false),
+      onTap: widget.onTap,
+      child: AnimatedScale(
+        scale: _down ? 0.95 : 1.0,
+        duration: const Duration(milliseconds: 110),
+        curve: Curves.easeOut,
+        child: SizedBox(
+          width: widget.width,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: AspectRatio(
+                  aspectRatio: 2 / 3,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Hero(
+                        tag: 'poster_${p.id}',
+                        child: AppImage(src: p.thumb),
                       ),
-                    ),
-                  ],
+                      Positioned(
+                        right: 6,
+                        top: 6,
+                        child: HindiBadge(
+                          label: p.audio.isNotEmpty ? p.audio.first : p.dubLabel,
+                        ),
+                      ),
+                      if (status.isNotEmpty)
+                        Positioned(
+                          left: 6,
+                          bottom: 6,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: status.toLowerCase().contains('ongoing')
+                                  ? kBrand.withOpacity(0.92)
+                                  : Colors.black.withOpacity(0.72),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              status,
+                              style: TextStyle(
+                                fontSize: 8.5,
+                                fontWeight: FontWeight.w800,
+                                color: status.toLowerCase().contains('ongoing')
+                                    ? Colors.black
+                                    : Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 7),
-            Text(
-              playlist.title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.25),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              [if (playlist.year > 0) '${playlist.year}', if (playlist.genres.isNotEmpty) playlist.genres.first].join(' · '),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11, color: kMuted),
-            ),
-          ],
+              const SizedBox(height: 7),
+              Text(
+                p.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.25),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                [
+                  if (p.year > 0) '${p.year}',
+                  if (p.genres.isNotEmpty) p.genres.first,
+                ].join(' · '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11, color: kMuted),
+              ),
+            ],
+          ),
         ),
       ),
     );
