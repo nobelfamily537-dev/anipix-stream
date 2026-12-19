@@ -70,6 +70,25 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<void> _loadTrending() async {
+    final views = await Api.fetchViews();
+    if (!mounted) return;
+    final lib = LibScope.of(context).library;
+    if (lib == null) return;
+    final score = <String, int>{};
+    for (final p in lib.playlists) {
+      var sum = 0;
+      for (final e in lib.episodesOf(p.id)) {
+        sum += views[e.id] ?? 0;
+      }
+      score[p.id] = sum;
+    }
+    final list = List<Playlist>.from(lib.playlists)
+      ..sort((a, b) => (score[b.id] ?? 0).compareTo(score[a.id] ?? 0));
+    final nonZero = list.where((p) => (score[p.id] ?? 0) > 0).toList();
+    setState(() => _trending = nonZero);
+  }
+
   Widget _body(BuildContext context, LibScope scope, Library? lib) {
     if (scope.loading && lib == null) {
       return ListView(
@@ -321,7 +340,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
         /* real views decide the order */
         if (_trending.isNotEmpty) ...[
-          const SectionTitle('Trending this week', trailing: _SeeAll()),
+          SectionTitle('Trending this week', trailing: _SeeAll()),
           _Row(items: _trending.take(10).toList(), library: lib),
         ],
 
@@ -757,25 +776,6 @@ class _BrowseScreenState extends State<BrowseScreen> {
   String? _genre;
   int? _year;
   String? _lang;
-
-  Future<void> _loadTrending() async {
-    final views = await Api.fetchViews();
-    if (!mounted) return;
-    final lib = LibScope.of(context).library;
-    if (lib == null) return;
-    final score = <String, int>{};
-    for (final p in lib.playlists) {
-      var sum = 0;
-      for (final e in lib.episodesOf(p.id)) {
-        sum += views[e.id] ?? 0;
-      }
-      score[p.id] = sum;
-    }
-    final list = List<Playlist>.from(lib.playlists)
-      ..sort((a, b) => (score[b.id] ?? 0).compareTo(score[a.id] ?? 0));
-    final nonZero = list.where((p) => (score[p.id] ?? 0) > 0).toList();
-    setState(() => _trending = nonZero);
-  }
 
   @override
   Widget build(BuildContext context) {
