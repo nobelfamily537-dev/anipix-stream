@@ -36,6 +36,7 @@ class _HomeScreenState extends State<HomeScreen> {
   UpdateInfo? _update;
   AdItem? _ad;
   bool _adCounted = false;
+  List<Playlist> _trending = [];
 
   @override
   void initState() {
@@ -43,6 +44,7 @@ class _HomeScreenState extends State<HomeScreen> {
     UpdateService.check().then((info) {
       if (mounted && info != null) setState(() => _update = info);
     });
+    _loadTrending();
     Api.fetchAds().then((list) {
       if (!mounted || list.isEmpty) return;
       setState(() => _ad = list.first);
@@ -70,7 +72,16 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _body(BuildContext context, LibScope scope, Library? lib) {
     if (scope.loading && lib == null) {
-      return const Center(child: CircularProgressIndicator(color: kBrand));
+      return ListView(
+        padding: const EdgeInsets.only(top: 14),
+        children: const [
+          ShimmerBox(height: 200, radius: 0),
+          SizedBox(height: 16),
+          ShimmerRow(),
+          SizedBox(height: 10),
+          ShimmerRow(),
+        ],
+      );
     }
     if (lib == null) {
       return ListView(children: [
@@ -308,6 +319,12 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
 
+        /* real views decide the order */
+        if (_trending.isNotEmpty) ...[
+          const SectionTitle('Trending this week', trailing: _SeeAll()),
+          _Row(items: _trending.take(10).toList(), library: lib),
+        ],
+
         /* admin-controlled rows */
         ...layout.sections.expand((sec) {
           final items = poolFor(sec.source);
@@ -435,8 +452,28 @@ class _HeroSlidesState extends State<_HeroSlides> with SingleTickerProviderState
     duration: const Duration(seconds: 9),
   )..repeat(reverse: true);
 
+  Timer? _auto;
+
+  @override
+  void initState() {
+    super.initState();
+    _startAuto();
+  }
+
+  void _startAuto() {
+    _auto?.cancel();
+    if (widget.slides.length < 2) return;
+    _auto = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (!mounted || !_pc.hasClients) return;
+      final next = (_page + 1) % widget.slides.length;
+      _pc.animateToPage(next,
+          duration: const Duration(milliseconds: 550), curve: Curves.easeInOut);
+    });
+  }
+
   @override
   void dispose() {
+    _auto?.cancel();
     _ken.dispose();
     _pc.dispose();
     super.dispose();
@@ -466,7 +503,10 @@ class _HeroSlidesState extends State<_HeroSlides> with SingleTickerProviderState
           child: PageView.builder(
             controller: _pc,
             itemCount: widget.slides.length,
-            onPageChanged: (i) => setState(() => _page = i),
+            onPageChanged: (i) {
+              setState(() => _page = i);
+              _startAuto(); /* manual swipe restarts the timer */
+            },
             itemBuilder: (context, i) {
               final slide = widget.slides[i];
               Playlist? pl;
@@ -717,6 +757,25 @@ class _BrowseScreenState extends State<BrowseScreen> {
   String? _genre;
   int? _year;
   String? _lang;
+
+  Future<void> _loadTrending() async {
+    final views = await Api.fetchViews();
+    if (!mounted) return;
+    final lib = LibScope.of(context).library;
+    if (lib == null) return;
+    final score = <String, int>{};
+    for (final p in lib.playlists) {
+      var sum = 0;
+      for (final e in lib.episodesOf(p.id)) {
+        sum += views[e.id] ?? 0;
+      }
+      score[p.id] = sum;
+    }
+    final list = List<Playlist>.from(lib.playlists)
+      ..sort((a, b) => (score[b.id] ?? 0).compareTo(score[a.id] ?? 0));
+    final nonZero = list.where((p) => (score[p.id] ?? 0) > 0).toList();
+    setState(() => _trending = nonZero);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1727,6 +1786,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       final left = await FirebaseService.spendCoins(100);
       if (left != null) {
         await FirebaseService.markUnlocked(prof, episodeId);
+        if (mounted) _showCoinSpend();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -1756,6 +1816,55 @@ class _PlayerScreenState extends State<PlayerScreen> {
       ),
     );
     return false;
+  }
+
+  /// Floating "−100" over the player.
+  void _showCoinSpend() {
+    final overlay = Overlay.of(context, rootOverlay: true);
+    late OverlayEntry entry;
+    entry = OverlayEntry(
+      builder: (_) => Positioned(
+        top: MediaQuery.of(context).size.height * 0.30,
+        left: 0,
+        right: 0,
+        child: IgnorePointer(
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: const Duration(milliseconds: 1100),
+            builder: (context, t, child) => Opacity(
+              opacity: t < 0.75 ? 1 : (1 - t) * 4,
+              child: Transform.translate(offset: Offset(0, -40 * t), child: child),
+            ),
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                decoration: BoxDecoration(
+                  color: Colors.black.withOpacity(0.78),
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: kBrand.withOpacity(0.7)),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.monetization_on, size: 17, color: kBrand),
+                    SizedBox(width: 7),
+                    Text('−100 coins',
+                        style: TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w900, color: kBrand)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    overlay.insert(entry);
+    Timer(const Duration(milliseconds: 1150), () {
+      try {
+        entry.remove();
+      } catch (_) {}
+    });
   }
 
   Future<bool> _checkDailyLimit() async {
