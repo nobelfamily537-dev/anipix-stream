@@ -122,6 +122,25 @@ def patch_manifest():
                    r'android:maxSdkVersion="28" />\n\n\1',
                    m, count=1)
         print('media permissions added')
+    # FileProvider so a generated share card can be sent as an image
+    if 'fileprovider' not in m:
+        m = re.sub(r'(<application[^>]*>)',
+                   r'\1\n        <provider android:name="androidx.core.content.FileProvider"'
+                   r' android:authorities="${applicationId}.fileprovider"'
+                   r' android:exported="false" android:grantUriPermissions="true">'
+                   r'\n            <meta-data android:name="android.support.FILE_PROVIDER_PATHS"'
+                   r' android:resource="@xml/anipix_paths" />'
+                   r'\n        </provider>', m, count=1)
+        xml_dir = os.path.join(BASE, 'src/main/res/xml')
+        os.makedirs(xml_dir, exist_ok=True)
+        with open(os.path.join(xml_dir, 'anipix_paths.xml'), 'w') as f:
+            f.write('<?xml version="1.0" encoding="utf-8"?>\n'
+                    '<paths>\n'
+                    '    <cache-path name="cache" path="." />\n'
+                    '    <files-path name="files" path="." />\n'
+                    '</paths>\n')
+        print('FileProvider added')
+
     if 'supportsPictureInPicture' not in m:
         m, n_pip = re.subn(r'(<activity[^>]*?android:name="\.MainActivity")',
                            r'\1\n            android:supportsPictureInPicture="true"',
