@@ -8,6 +8,22 @@ const bool kAdsEnabled = false;
 
 /// Start.io ads — the Android side implements the channel.
 class Ads {
+  /// true while the app is in picture-in-picture (UI should be bare).
+  static final ValueNotifier<bool> inPip = ValueNotifier<bool>(false);
+  static bool _hooked = false;
+
+  static void _hookPip() {
+    if (_hooked) return;
+    _hooked = true;
+    try {
+      _ch.setMethodCallHandler((call) async {
+        if (call.method == 'pipOn') inPip.value = true;
+        if (call.method == 'pipOff') inPip.value = false;
+        return null;
+      });
+    } catch (_) {}
+  }
+
   static const MethodChannel _ch = MethodChannel('anipix/ads');
 
   /// Full screen ad when opening a playlist.
@@ -23,6 +39,7 @@ class Ads {
 
   /// Tells Android a video is on screen, so leaving the app drops into PiP.
   static Future<void> setPlaying(bool playing) async {
+    _hookPip();
     if (!Platform.isAndroid) return;
     try {
       await _ch.invokeMethod('setPlaying', {'playing': playing});
