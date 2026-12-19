@@ -328,3 +328,79 @@ class EmptyState extends StatelessWidget {
     );
   }
 }
+
+
+/// Grey placeholder with a light sweep — used while data loads.
+class ShimmerBox extends StatefulWidget {
+  final double width;
+  final double height;
+  final double radius;
+  const ShimmerBox({super.key, this.width = double.infinity, this.height = 180, this.radius = 10});
+
+  @override
+  State<ShimmerBox> createState() => _ShimmerBoxState();
+}
+
+class _ShimmerBoxState extends State<ShimmerBox> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1200))..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (context, _) {
+        final t = _c.value;
+        return Container(
+          width: widget.width,
+          height: widget.height,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(widget.radius),
+            gradient: LinearGradient(
+              begin: Alignment(-1.0 + t * 2, 0),
+              end: Alignment(t * 2, 0),
+              colors: const [Color(0xFF1B2129), Color(0xFF2A323C), Color(0xFF1B2129)],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// A poster-shaped skeleton row, shown while the library loads.
+class ShimmerRow extends StatelessWidget {
+  final double height;
+  const ShimmerRow({super.key, this.height = 236});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: height,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        itemCount: 4,
+        itemBuilder: (_, __) => Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: const [
+              ShimmerBox(width: 132, height: 198),
+              SizedBox(height: 8),
+              ShimmerBox(width: 110, height: 11, radius: 4),
+              SizedBox(height: 6),
+              ShimmerBox(width: 70, height: 9, radius: 4),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
