@@ -338,6 +338,23 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
 
+        /* admin-made collections ("Binge-worthy", "New this month", …) */
+        ...layout.collections.expand((c) {
+          final items = <Playlist>[];
+          for (final id in c.ids) {
+            final p = lib.playlists.where((x) => x.id == id).cast<Playlist?>().firstWhere(
+                  (x) => true,
+                  orElse: () => null,
+                );
+            if (p != null) items.add(p);
+          }
+          if (items.isEmpty) return <Widget>[];
+          return <Widget>[
+            SectionTitle(c.title, trailing: _SeeAll()),
+            _Row(items: items, library: lib),
+          ];
+        }),
+
         /* real views decide the order */
         if (_trending.isNotEmpty) ...[
           SectionTitle('Trending this week', trailing: _SeeAll()),
@@ -895,6 +912,124 @@ Widget _filterChip(String label, bool on, VoidCallback onTap) {
   );
 }
 
+/* ------------------------------------------------------- share card */
+
+/// Renders a poster + title + link card and shares it as an image.
+Future<void> sharePlaylistCard(BuildContext context, Playlist p) async {
+  final key = GlobalKey();
+  final overlay = Overlay.of(context, rootOverlay: true);
+  final entry = OverlayEntry(
+    builder: (_) => Positioned(
+      left: -3000,
+      top: 0,
+      child: RepaintBoundary(
+        key: key,
+        child: _ShareCard(playlist: p),
+      ),
+    ),
+  );
+  overlay.insert(entry);
+  try {
+    await Future.delayed(const Duration(milliseconds: 320));
+    final boundary = key.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+    if (boundary == null) return;
+    final image = await boundary.toImage(pixelRatio: 2);
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    if (data == null) return;
+    final file = File('${Directory.systemTemp.path}/anipix_share.png');
+    await file.writeAsBytes(data.buffer.asUint8List());
+    final text = '${p.title}\nWatch on AniPix Stream\n$kAppUrl\n$kTelegramUrl';
+    final ok = await Ads.shareImage(file.path, text);
+    if (!ok) {
+      await Clipboard.setData(ClipboardData(text: text));
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Link copy ho gaya'), duration: Duration(seconds: 2)),
+        );
+      }
+    }
+  } catch (_) {
+    await Clipboard.setData(ClipboardData(text: kShareText));
+  } finally {
+    entry.remove();
+  }
+}
+
+class _ShareCard extends StatelessWidget {
+  final Playlist playlist;
+  const _ShareCard({required this.playlist});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 360,
+      padding: const EdgeInsets.all(16),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF0E1319), Color(0xFF152028)],
+        ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: AspectRatio(
+              aspectRatio: 3 / 4,
+              child: AppImage(src: playlist.banner.isNotEmpty ? playlist.banner : playlist.thumb,
+                  cacheWidth: 900),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(playlist.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                  fontSize: 17, fontWeight: FontWeight.w900, color: Colors.white, height: 1.25)),
+          const SizedBox(height: 6),
+          Text(
+            [
+              if (playlist.year > 0) '${playlist.year}',
+              if (playlist.rating > 0) '★ ${playlist.rating}',
+              if (playlist.genres.isNotEmpty) playlist.genres.first,
+            ].join(' · '),
+            style: const TextStyle(fontSize: 11.5, color: Color(0xFF9AA3B2)),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: kBrand,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Text('Watch now',
+                    style: TextStyle(
+                        fontSize: 11.5, fontWeight: FontWeight.w900, color: Colors.black)),
+              ),
+              const Spacer(),
+              const Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text('AniPix Stream',
+                      style: TextStyle(
+                          fontSize: 12, fontWeight: FontWeight.w900, color: Colors.white)),
+                  Text('anipix.itch.io/anipix-stream',
+                      style: TextStyle(fontSize: 8.5, color: Color(0xFF7C8492))),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /* -------------------------------------------------------------- playlist */
 
 class PlaylistScreen extends StatefulWidget {
@@ -1075,8 +1210,9 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                           icon: Icons.ios_share,
                           label: 'Share',
                           onTap: () async {
-                            final ok = await shareApp();
-                            if (!ok && context.mounted) {
+                            await sharePlaylistCard(context, playlist);
+                            if (!context.mounted) return;
+                            if (false) {
                               Clipboard.setData(const ClipboardData(text: kShareText));
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(content: Text('Link copied'), duration: Duration(seconds: 2)),
@@ -2005,8 +2141,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       icon: Icons.ios_share,
                       label: 'Share',
                       onTap: () async {
-                        final ok = await shareApp();
-                        if (!ok && context.mounted) {
+                        await sharePlaylistCard(context, widget.playlist);
+                        if (!context.mounted) return;
+                        if (false) {
                           Clipboard.setData(const ClipboardData(text: kShareText));
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(content: Text('Link copied'), duration: Duration(seconds: 2)),
