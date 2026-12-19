@@ -16,6 +16,7 @@ const String kSupportUrl = 'https://t.me/lovelyanime2025';
 
 /// Shared when the user taps Share — the site plus the app download.
 const String kAppUrl = 'https://anipix.itch.io/anipix-stream';
+const String kTelegramUrl = 'https://t.me/Anipix_stream';
 
 const String kShareText =
     '🎬 AniPix Stream — anime subbed & dubbed in HD\n\n'
@@ -23,7 +24,7 @@ const String kShareText =
     '💬 Join our Telegram: https://t.me/Anipix_stream';
 
 /// Shown in the app so you can tell which build is installed.
-const String kAppVersion = '5.2.0';
+const String kAppVersion = '5.3.0';
 
 class Api {
   /// Pulls a direct mp4/m3u8 out of an embed page (UFOLOAD etc.).
