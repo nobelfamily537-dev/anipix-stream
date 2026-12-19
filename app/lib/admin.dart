@@ -1924,6 +1924,83 @@ class _PostsTabState extends State<_PostsTab> with AutomaticKeepAliveClientMixin
     }
   }
 
+  Future<void> _editCollection(HomeCollection? existing) async {
+    final title = TextEditingController(text: existing?.title ?? '');
+    final picked = <String>{...?existing?.ids};
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          backgroundColor: kSurface,
+          title: Text(existing == null ? 'New collection' : 'Edit collection',
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: title,
+                  style: const TextStyle(fontSize: 13),
+                  decoration: const InputDecoration(
+                      labelText: 'Title', hintText: 'Binge-worthy', isDense: true),
+                ),
+                const SizedBox(height: 12),
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('Playlists chuno',
+                      style: TextStyle(fontSize: 11, color: kMuted)),
+                ),
+                const SizedBox(height: 4),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      children: [
+                        for (final p in widget.lib.playlists)
+                          CheckboxListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            activeColor: kBrand,
+                            value: picked.contains(p.id),
+                            title: Text(p.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 11.5)),
+                            onChanged: (v) => setLocal(() {
+                              if (v == true) {
+                                picked.add(p.id);
+                              } else {
+                                picked.remove(p.id);
+                              }
+                            }),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
+          ],
+        ),
+      ),
+    );
+    if (saved != true) return;
+    final t = title.text.trim();
+    if (t.isEmpty || picked.isEmpty) return;
+    widget.onPublish((raw) {
+      final h = Map<String, dynamic>.from(raw['home'] ?? const {});
+      final list = List<dynamic>.from(h['collections'] ?? const []);
+      list.removeWhere((x) => x is Map && x['title'] == (existing?.title ?? t));
+      list.add({'title': t, 'ids': picked.toList()});
+      h['collections'] = list;
+      raw['home'] = h;
+    }, 'Collection saved');
+  }
+
   Future<void> _pickImage() async {
     final picked = await FilePicker.platform.pickFiles(type: FileType.image);
     final path = picked?.files.single.path;
@@ -3313,6 +3390,68 @@ class _SettingsTabState extends State<_SettingsTab> with AutomaticKeepAliveClien
         const Text('Band karoge to home par bada banner nahi dikhega — seedha sections aayenge.',
             style: TextStyle(fontSize: 11.5, color: kMuted, height: 1.4)),
         const SizedBox(height: 14),
+        Row(
+          children: [
+            const Text('Collections',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+            const Spacer(),
+            TextButton.icon(
+              onPressed: () => _editCollection(null),
+              icon: const Icon(Icons.add, size: 15, color: kBrand),
+              label: const Text('Add', style: TextStyle(fontSize: 11.5, color: kBrand)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        const Text('Home par apni rows banao — "Binge-worthy", "New this month" waghaira.',
+            style: TextStyle(fontSize: 11, color: kMuted, height: 1.4)),
+        const SizedBox(height: 8),
+        for (final c in widget.lib.home.collections)
+          Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              color: kSurface2,
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(color: kLine),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.collections_bookmark_outlined, size: 16, color: kMuted),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(c.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                      Text('${c.ids.length} playlists',
+                          style: const TextStyle(fontSize: 9.5, color: kMuted)),
+                    ],
+                  ),
+                ),
+                GestureDetector(
+                  onTap: () => _editCollection(c),
+                  child: const Icon(Icons.edit, size: 15, color: kMuted),
+                ),
+                const SizedBox(width: 12),
+                GestureDetector(
+                  onTap: () => widget.onPublish((raw) {
+                    final h = Map<String, dynamic>.from(raw['home'] ?? const {});
+                    final list = List<dynamic>.from(h['collections'] ?? const []);
+                    list.removeWhere((x) => x is Map && x['title'] == c.title);
+                    h['collections'] = list;
+                    raw['home'] = h;
+                  }, 'Collection hataya'),
+                  child: const Icon(Icons.delete_outline, size: 17, color: Color(0xFFFF7A7A)),
+                ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 20),
+
         const Text('Home banner slides', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
         const SizedBox(height: 4),
         const Text('Home ke bade banner mein jo dikhe — playlist se ya apni image+link se.',
