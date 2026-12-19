@@ -93,6 +93,23 @@ public class MainActivity extends FlutterActivity {
                         videoPlaying = Boolean.TRUE.equals(call.argument("playing"));
                         updateAutoPip();
                         result.success(true);
+                    } else if ("shareImage".equals(call.method)) {
+                        final String path = call.argument("path");
+                        final String text = call.argument("text");
+                        try {
+                            java.io.File f = new java.io.File(path);
+                            Uri uri = androidx.core.content.FileProvider.getUriForFile(
+                                    this, getPackageName() + ".fileprovider", f);
+                            Intent send = new Intent(Intent.ACTION_SEND);
+                            send.setType("image/png");
+                            send.putExtra(Intent.EXTRA_STREAM, uri);
+                            if (text != null) send.putExtra(Intent.EXTRA_TEXT, text);
+                            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            startActivity(Intent.createChooser(send, "Share"));
+                            result.success(true);
+                        } catch (Throwable t) {
+                            result.success(false);
+                        }
                     } else if ("share".equals(call.method)) {
                         final String text = call.argument("text");
                         try {
