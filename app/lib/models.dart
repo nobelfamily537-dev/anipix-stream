@@ -153,6 +153,19 @@ class HomeSection {
       );
 }
 
+class HomeCollection {
+  final String title;
+  final List<String> ids;
+  const HomeCollection({required this.title, required this.ids});
+
+  factory HomeCollection.fromJson(Map<String, dynamic> j) => HomeCollection(
+        title: (j['title'] ?? 'Collection').toString(),
+        ids: ((j['ids'] as List?) ?? const []).map((e) => e.toString()).toList(),
+      );
+
+  Map<String, dynamic> toJson() => {'title': title, 'ids': ids};
+}
+
 class AdItem {
   final String id;
   final String name;
@@ -222,6 +235,7 @@ class HomeLayout {
   final List<HeroSlide> heroSlides;
   final bool heroEnabled;
   final List<String> heroHidden;
+  final List<HomeCollection> collections;
 
   const HomeLayout({
     required this.tabs,
@@ -232,6 +246,7 @@ class HomeLayout {
     this.heroSlides = const [],
     this.heroEnabled = true,
     this.heroHidden = const [],
+    this.collections = const [],
   });
 
   static const HomeLayout fallback = HomeLayout(
@@ -260,6 +275,10 @@ class HomeLayout {
       heroEnabled: j['heroEnabled'] != false,
       heroHidden: ((j['heroHidden'] as List?) ?? const [])
           .map((e) => e.toString())
+          .toList(),
+      collections: ((j['collections'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => HomeCollection.fromJson(Map<String, dynamic>.from(e)))
           .toList(),
       heroSlides: ((j['heroSlides'] as List?) ?? const [])
           .whereType<Map>()
