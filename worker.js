@@ -245,6 +245,7 @@ async function writeAds(env, data) {
 
 function adLive(a) {
   if (a.status !== 'approved') return false;
+  if (a.active === false) return false;
   const served = a.impressionsServed || 0;
   const bought = a.impressionsPurchased || 0;
   if (bought > 0 && served >= bought) return false;
@@ -355,16 +356,22 @@ async function handleAds(request, env, url) {
   if (body.action === 'save') {
     const a = body.advertiser || {};
     const idx = list.findIndex((x) => x.id === a.id);
+    const k = body.key || request.headers.get('x-publish-key') || '';
+    const kAdmin = (env.PUBLISH_KEY && k === env.PUBLISH_KEY) || (await sha256Hex(k)) === PUBLISH_KEY_SHA256;
     const record = {
       id: a.id || 'adv' + Date.now(),
       name: a.name || 'Advertiser',
       contact: a.contact || '',
-      type: a.type === 'video' ? 'video' : 'banner',
+      type: ['banner', 'video', 'rewarded'].includes(a.type) ? a.type : 'banner',
       image: a.image || '',
       videoUrl: a.videoUrl || '',
       link: a.link || '',
       cta: a.cta || 'Visit',
-      status: a.status || 'pending',
+      skipAfter: Number(a.skipAfter) || 0,
+      days: Number(a.days) || 0,
+      active: a.active !== false,
+      /* the admin adding an ad = approved, no second step */
+      status: kAdmin ? 'approved' : (a.status || 'pending'),
       impressionsPurchased: Number(a.impressionsPurchased) || 0,
       impressionsServed: idx >= 0 ? (list[idx].impressionsServed || 0) : 0,
       budget: Number(a.budget) || 0,
