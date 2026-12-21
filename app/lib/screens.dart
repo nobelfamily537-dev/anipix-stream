@@ -1183,13 +1183,6 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
       ),
       body: CustomScrollView(
         slivers: [
-          if (_playerAd != null)
-            SliverToBoxAdapter(
-              child: AdBanner(
-                ad: _playerAd!,
-                margin: const EdgeInsets.fromLTRB(14, 10, 14, 4),
-              ),
-            ),
           /* ---------- player area ---------- */
           SliverToBoxAdapter(
             child: Stack(
