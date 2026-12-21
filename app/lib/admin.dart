@@ -2330,8 +2330,14 @@ class _AdsTabState extends State<_AdsTab> with AutomaticKeepAliveClientMixin {
     final purchased = TextEditingController(
         text: (src?['impressionsPurchased'] ?? src?['views'] ?? 5000).toString());
     final budget = TextEditingController(text: (src?['budget'] ?? src?['amount'] ?? 0).toString());
-    String type = (src?['type'] ?? 'banner').toString() == 'video' ? 'video' : 'banner';
+    String type = ['banner', 'rewarded', 'video'].contains((src?['type'] ?? '').toString())
+        ? (src?['type'] ?? 'banner').toString()
+        : 'banner';
     String image = (src?['image'] ?? '').toString();
+    final skipCtrl = TextEditingController(
+        text: (src?['skipAfter'] ?? (type == 'banner' ? 0 : 7)).toString());
+    final daysCtrl = TextEditingController(
+        text: (src?['days'] ?? (src?['endAt'] == null ? 30 : '30')).toString());
 
     final saved = await showModalBottomSheet<bool>(
       context: context,
