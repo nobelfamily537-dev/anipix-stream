@@ -37,6 +37,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int _tab = 3; // Anime
   UpdateInfo? _update;
   AdItem? _ad;
+  AdItem? _smallAd;
   bool _adCounted = false;
   List<Playlist> _trending = [];
 
