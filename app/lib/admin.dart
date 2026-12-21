@@ -2048,7 +2048,7 @@ class _PostsTabState extends State<_PostsTab> with AutomaticKeepAliveClientMixin
                     children: [
                       Icon(Icons.add_photo_alternate_outlined, size: 26, color: kBrand),
                       SizedBox(height: 6),
-                      Text('Banner image chuno',
+                      Text('Banner image — 1200×300 (one size for every slot)',
                           style: TextStyle(fontSize: 12, color: kMuted)),
                     ],
                   )
@@ -2335,7 +2335,6 @@ class _AdsTabState extends State<_AdsTab> with AutomaticKeepAliveClientMixin {
         ? (src?['type'] ?? 'banner').toString()
         : 'banner';
     String image = (src?['image'] ?? '').toString();
-    String slotSel = (src?['slot'] ?? 'large').toString() == 'small' ? 'small' : 'large';
     final skipCtrl = TextEditingController(
         text: (src?['skipAfter'] ?? (type == 'banner' ? 0 : 7)).toString());
     final daysCtrl = TextEditingController(
@@ -2394,7 +2393,7 @@ class _AdsTabState extends State<_AdsTab> with AutomaticKeepAliveClientMixin {
                     ),
                     alignment: Alignment.center,
                     child: image.isEmpty
-                        ? const Text('Banner image chuno', style: TextStyle(fontSize: 12, color: kMuted))
+                        ? const Text('Banner image — 1200×300 (one size for every slot)', style: TextStyle(fontSize: 12, color: kMuted))
                         : null,
                   ),
                 ),
@@ -2421,7 +2420,6 @@ class _AdsTabState extends State<_AdsTab> with AutomaticKeepAliveClientMixin {
                           'name': name.text.trim(),
                           'contact': contact.text.trim(),
                           'type': type,
-                          'slot': slotSel,
                           'image': image,
                           'videoUrl': videoUrl.text.trim(),
                           'link': link.text.trim(),
