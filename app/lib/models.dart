@@ -180,6 +180,7 @@ class AdItem {
   final int startAt;
   final int endAt;
   final bool active;
+  final String slot;   // small | large
 
   const AdItem({
     required this.id,
@@ -195,6 +196,7 @@ class AdItem {
     this.startAt = 0,
     this.endAt = 0,
     this.active = true,
+    this.slot = 'large',
   });
 
   bool get isVideo => type == 'video' || type == 'rewarded';
@@ -225,6 +227,7 @@ class AdItem {
         startAt: (j['startAt'] as num?)?.toInt() ?? 0,
         endAt: (j['endAt'] as num?)?.toInt() ?? 0,
         active: j['active'] != false,
+        slot: (j['slot'] ?? 'large').toString(),
       );
 }
 
