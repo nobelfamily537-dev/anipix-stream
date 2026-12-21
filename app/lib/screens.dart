@@ -387,7 +387,7 @@ class _HomeScreenState extends State<HomeScreen> {
         if (_trending.isNotEmpty) ...[
           SectionTitle('Trending this week', trailing: _SeeAll()),
           _Row(items: _trending.take(10).toList(), library: lib),
-          if (_ad != null) AdBanner(ad: _ad!),
+          if (_smallAd != null) AdBanner(ad: _smallAd!, small: true),
         ],
 
         /* admin-controlled rows */
@@ -398,7 +398,7 @@ class _HomeScreenState extends State<HomeScreen> {
           return <Widget>[
             SectionTitle(sec.title, trailing: _SeeAll()),
             _Row(items: take, library: lib),
-            if (_ad != null) AdBanner(ad: _ad!),
+            if (_smallAd != null) AdBanner(ad: _smallAd!, small: true),
           ];
         }),
 
@@ -447,7 +447,8 @@ class _CountryTile extends StatelessWidget {
 class AdBanner extends StatelessWidget {
   final AdItem ad;
   final EdgeInsets margin;
-  const AdBanner({super.key, required this.ad, this.margin = const EdgeInsets.fromLTRB(14, 6, 14, 6)});
+  final bool small;
+  const AdBanner({super.key, required this.ad, this.margin = const EdgeInsets.fromLTRB(14, 6, 14, 6), this.small = false});
 
   @override
   Widget build(BuildContext context) {
@@ -467,10 +468,15 @@ class AdBanner extends StatelessWidget {
         ),
         child: Stack(
           children: [
-            /* the image keeps its own shape — no cropping */
+            /* small strip = fixed height and cropped; large = whole image */
             SizedBox(
               width: double.infinity,
-              child: AppImage(src: ad.image, fit: BoxFit.contain, cacheWidth: 1200),
+              height: small ? 64 : null,
+              child: AppImage(
+                src: ad.image,
+                fit: small ? BoxFit.cover : BoxFit.contain,
+                cacheWidth: small ? 800 : 1200,
+              ),
             ),
             Positioned(
               left: 8,
