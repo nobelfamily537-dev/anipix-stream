@@ -47,6 +47,24 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted && info != null) setState(() => _update = info);
     });
     _loadTrending();
+    _refreshAd();
+  }
+
+  Future<void> _refreshAd() async {
+    final list = await Api.fetchAds();
+    if (!mounted) return;
+    final live = list.where((a) => a.isLive && !a.isVideo).toList();
+    if (live.isEmpty) return;
+    final prefs = await SharedPreferences.getInstance();
+    final last = prefs.getString('last_banner_ad') ?? '';
+    final pick = live.firstWhere((a) => a.id != last, orElse: () => live.first);
+    await prefs.setString('last_banner_ad', pick.id);
+    if (!mounted) return;
+    setState(() => _ad = pick);
+    Api.countAdView(pick.id);
+  }
+
+  void _oldFetchAds() {
     Api.fetchAds().then((list) async {
       if (!mounted || list.isEmpty) return;
       final live = list.where((a) => a.isLive && !a.isVideo).toList();
