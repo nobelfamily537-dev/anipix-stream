@@ -317,7 +317,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
           ),
         const SizedBox(height: 10),
-        if (_ad != null) _SponsorCard(ad: _ad!),
+        if (_ad != null) AdBanner(ad: _ad!),
         if (!layout.heroEnabled)
           const SizedBox.shrink()
         else
@@ -387,6 +387,7 @@ class _HomeScreenState extends State<HomeScreen> {
         if (_trending.isNotEmpty) ...[
           SectionTitle('Trending this week', trailing: _SeeAll()),
           _Row(items: _trending.take(10).toList(), library: lib),
+          if (_ad != null) AdBanner(ad: _ad!),
         ],
 
         /* admin-controlled rows */
@@ -397,6 +398,7 @@ class _HomeScreenState extends State<HomeScreen> {
           return <Widget>[
             SectionTitle(sec.title, trailing: _SeeAll()),
             _Row(items: take, library: lib),
+            if (_ad != null) AdBanner(ad: _ad!),
           ];
         }),
 
@@ -437,6 +439,70 @@ class _CountryTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(7),
       ),
       child: Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+    );
+  }
+}
+
+/// Full-width banner ad — the whole image is shown, nothing cropped.
+class AdBanner extends StatelessWidget {
+  final AdItem ad;
+  final EdgeInsets margin;
+  const AdBanner({super.key, required this.ad, this.margin = const EdgeInsets.fromLTRB(14, 6, 14, 6)});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () {
+        if (ad.link.isNotEmpty) {
+          launchUrl(Uri.parse(ad.link), mode: LaunchMode.externalApplication);
+        }
+      },
+      child: Container(
+        margin: margin,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: kSurface2,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: kLine),
+        ),
+        child: Stack(
+          children: [
+            /* the image keeps its own shape — no cropping */
+            SizedBox(
+              width: double.infinity,
+              child: AppImage(src: ad.image, fit: BoxFit.contain, cacheWidth: 1200),
+            ),
+            Positioned(
+              left: 8,
+              top: 8,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Colors.black.withOpacity(0.6),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: const Text('Ad',
+                    style: TextStyle(fontSize: 8.5, color: Colors.white70, fontWeight: FontWeight.w700)),
+              ),
+            ),
+            if (ad.cta.isNotEmpty)
+              Positioned(
+                right: 8,
+                bottom: 8,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: kBrand,
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: Text(ad.cta,
+                      style: const TextStyle(
+                          fontSize: 10.5, fontWeight: FontWeight.w900, color: Colors.black)),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -1117,6 +1183,13 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
       ),
       body: CustomScrollView(
         slivers: [
+          if (_playerAd != null)
+            SliverToBoxAdapter(
+              child: AdBanner(
+                ad: _playerAd!,
+                margin: const EdgeInsets.fromLTRB(14, 10, 14, 4),
+              ),
+            ),
           /* ---------- player area ---------- */
           SliverToBoxAdapter(
             child: Stack(
@@ -1666,6 +1739,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   late int _index = widget.index;
   VideoPlayerController? _video;
   AdItem? _adItem;          // pre-roll ad, if one is live
+  AdItem? _playerAd;        // banner under the video
   VideoPlayerController? _adVideo;
   bool _adDone = true;
   int _adLeft = 0;
@@ -1994,6 +2068,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Future<void> _loadPreRoll() async {
     try {
       final list = await Api.fetchAds();
+      final banners = list.where((a) => a.isLive && !a.isVideo).toList();
+      if (banners.isNotEmpty && mounted) setState(() => _playerAd = banners.first);
       final vids = list.where((a) => a.isLive && a.isVideo).toList();
       if (vids.isEmpty || !mounted) return;
       final prefs = await SharedPreferences.getInstance();
