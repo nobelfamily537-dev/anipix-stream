@@ -46,9 +46,17 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted && info != null) setState(() => _update = info);
     });
     _loadTrending();
-    Api.fetchAds().then((list) {
+    Api.fetchAds().then((list) async {
       if (!mounted || list.isEmpty) return;
-      setState(() => _ad = list.first);
+      final live = list.where((a) => a.isLive && !a.isVideo).toList();
+      if (live.isEmpty) return;
+      final prefs = await SharedPreferences.getInstance();
+      final last = prefs.getString('last_banner_ad') ?? '';
+      var pick = live.firstWhere((a) => a.id != last, orElse: () => live.first);
+      await prefs.setString('last_banner_ad', pick.id);
+      if (!mounted) return;
+      setState(() => _ad = pick);
+      Api.countAdView(pick.id);
       if (!_adCounted) {
         _adCounted = true;
         Api.countView('ad_${list.first.id}');
@@ -1638,6 +1646,11 @@ class PlayerScreen extends StatefulWidget {
 class _PlayerScreenState extends State<PlayerScreen> {
   late int _index = widget.index;
   VideoPlayerController? _video;
+  AdItem? _adItem;          // pre-roll ad, if one is live
+  VideoPlayerController? _adVideo;
+  bool _adDone = true;
+  int _adLeft = 0;
+  Timer? _adTimer;
   WebViewController? _web;
   int _sourceIndex = 0;
   bool _busy = true;
@@ -1672,6 +1685,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           return;
         }
       }
+      await _loadPreRoll();
       final allowed = await _checkDailyLimit() && await _checkCoins(_episode.id);
       if (!mounted) return;
       if (!allowed) {
@@ -1728,6 +1742,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   void dispose() {
     _watchTimer?.cancel();
+    _adTimer?.cancel();
+    _adVideo?.dispose();
     Ads.setPlaying(false);
     _video?.dispose();
     super.dispose();
@@ -1955,6 +1971,63 @@ class _PlayerScreenState extends State<PlayerScreen> {
     return false;
   }
 
+  /// Picks a live video ad (rotating) and plays it before the episode.
+  Future<void> _loadPreRoll() async {
+    try {
+      final list = await Api.fetchAds();
+      final vids = list.where((a) => a.isLive && a.isVideo).toList();
+      if (vids.isEmpty || !mounted) return;
+      final prefs = await SharedPreferences.getInstance();
+      final last = prefs.getString('last_video_ad') ?? '';
+      final pick = vids.firstWhere((a) => a.id != last, orElse: () => vids.first);
+      await prefs.setString('last_video_ad', pick.id);
+
+      final url = pick.videoUrl;
+      if (url.isEmpty) {
+        setState(() {
+          _adItem = pick;
+          _adDone = false;
+          _adLeft = pick.skipAfter > 0 ? pick.skipAfter : 5;
+        });
+      } else {
+        final c = VideoPlayerController.networkUrl(Uri.parse(url));
+        await c.initialize();
+        await c.play();
+        if (!mounted) {
+          await c.dispose();
+          return;
+        }
+        setState(() {
+          _adVideo = c;
+          _adItem = pick;
+          _adDone = false;
+          _adLeft = pick.skipAfter > 0 ? pick.skipAfter : 5;
+        });
+      }
+      Api.countAdView(pick.id);
+      _adTimer?.cancel();
+      _adTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+        if (!mounted) return t.cancel();
+        if (_adLeft <= 1) {
+          t.cancel();
+          setState(() => _adLeft = 0);
+        } else {
+          setState(() => _adLeft--);
+        }
+      });
+    } catch (_) {}
+  }
+
+  void _closeAd() {
+    _adTimer?.cancel();
+    _adVideo?.dispose();
+    setState(() {
+      _adVideo = null;
+      _adItem = null;
+      _adDone = true;
+    });
+  }
+
   /// Floating "−100" over the player.
   void _showCoinSpend() {
     final overlay = Overlay.of(context, rootOverlay: true);
@@ -2087,7 +2160,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final ep = _episode;
     final src = _source;
 
-    return ValueListenableBuilder<bool>(
+    final body = ValueListenableBuilder<bool>(
       valueListenable: Ads.inPip,
       builder: (context, inPip, _) => Scaffold(
       backgroundColor: inPip ? Colors.black : kBg,
@@ -2387,6 +2460,113 @@ class _PlayerScreenState extends State<PlayerScreen> {
         ],
       ),
     ));
+
+    final ad = _adItem;
+    if (ad == null || _adDone) return body;
+
+    return Stack(
+      children: [
+        body,
+        Positioned.fill(
+          child: ColoredBox(
+            color: Colors.black,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                if (_adVideo != null)
+                  AspectRatio(
+                    aspectRatio: _adVideo!.value.aspectRatio == 0
+                        ? 16 / 9
+                        : _adVideo!.value.aspectRatio,
+                    child: VideoPlayer(_adVideo!),
+                  )
+                else if (ad.image.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: AppImage(src: ad.image, fit: BoxFit.contain, cacheWidth: 1000),
+                  )
+                else
+                  Text(ad.name,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 16, color: Colors.white)),
+                Positioned(
+                  top: 16,
+                  left: 16,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.black54,
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                    child: const Text('Ad',
+                        style: TextStyle(fontSize: 10, color: Colors.white70)),
+                  ),
+                ),
+                Positioned(
+                  top: 12,
+                  right: 12,
+                  child: _adLeft > 0
+                      ? Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: Colors.black54,
+                            borderRadius: BorderRadius.circular(7),
+                          ),
+                          child: Text('Skip in ${_adLeft}s',
+                              style: const TextStyle(fontSize: 11.5, color: Colors.white)),
+                        )
+                      : GestureDetector(
+                          onTap: _closeAd,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: kBrand,
+                              borderRadius: BorderRadius.circular(7),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text('Skip',
+                                    style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.black)),
+                                SizedBox(width: 4),
+                                Icon(Icons.skip_next, size: 14, color: Colors.black),
+                              ],
+                            ),
+                          ),
+                        ),
+                ),
+                Positioned(
+                  bottom: 20,
+                  left: 16,
+                  right: 16,
+                  child: GestureDetector(
+                    onTap: () {
+                      if (ad.link.isNotEmpty) {
+                        launchUrl(Uri.parse(ad.link), mode: LaunchMode.externalApplication);
+                      }
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: kBrand,
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: Text(ad.cta.isEmpty ? 'Visit' : ad.cta,
+                          style: const TextStyle(
+                              fontSize: 13, fontWeight: FontWeight.w900, color: Colors.black)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _buildVideoArea(EpSource? src) {
@@ -2864,6 +3044,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
           const SizedBox(height: 12),
 
+          /* follow us */
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: kSurface2,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: kLine),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Follow us',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 4),
+                  const Text('Daily updates, edits aur naye episodes — sabse pehle.',
+                      style: TextStyle(fontSize: 10.5, color: kMuted, height: 1.4)),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      _followBtn('Telegram', const Color(0xFF2AABEE), 'https://t.me/lovelyanime2025'),
+                      const SizedBox(width: 8),
+                      _followBtn('YouTube', const Color(0xFFFF0033), 'https://youtube.com/@lovelyanime_2025'),
+                      const SizedBox(width: 8),
+                      _followBtn('Instagram', const Color(0xFFE1306C), 'https://www.instagram.com/lovelyanime_2025'),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+
           /* advertise */
           ListTile(
             leading: const Icon(Icons.campaign_outlined, color: kMuted, size: 20),
@@ -2911,6 +3124,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
             },
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _followBtn(String label, Color color, String url) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: color.withOpacity(0.14),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: color.withOpacity(0.55)),
+          ),
+          child: Text(label,
+              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: color)),
+        ),
       ),
     );
   }
