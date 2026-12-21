@@ -169,11 +169,17 @@ class HomeCollection {
 class AdItem {
   final String id;
   final String name;
-  final String type;      // banner | video
+  final String type;      // banner | video | rewarded
   final String image;
   final String videoUrl;
   final String link;
   final String cta;
+  final int purchased;
+  final int served;
+  final int skipAfter;
+  final int startAt;
+  final int endAt;
+  final bool active;
 
   const AdItem({
     required this.id,
@@ -183,7 +189,27 @@ class AdItem {
     this.videoUrl = '',
     this.link = '',
     this.cta = 'Visit',
+    this.purchased = 0,
+    this.served = 0,
+    this.skipAfter = 0,
+    this.startAt = 0,
+    this.endAt = 0,
+    this.active = true,
   });
+
+  bool get isVideo => type == 'video' || type == 'rewarded';
+
+  /// Live right now: active, inside its date window, and views left.
+  bool get isLive {
+    if (!active) return false;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (startAt > 0 && now < startAt) return false;
+    if (endAt > 0 && now > endAt) return false;
+    if (purchased > 0 && served >= purchased) return false;
+    return true;
+  }
+
+  int get left => purchased <= 0 ? -1 : (purchased - served).clamp(0, purchased);
 
   factory AdItem.fromJson(Map<String, dynamic> j) => AdItem(
         id: (j['id'] ?? '').toString(),
@@ -193,6 +219,12 @@ class AdItem {
         videoUrl: (j['videoUrl'] ?? '').toString(),
         link: (j['link'] ?? '').toString(),
         cta: (j['cta'] ?? 'Visit').toString(),
+        purchased: (j['impressionsPurchased'] as num?)?.toInt() ?? 0,
+        served: (j['impressionsServed'] as num?)?.toInt() ?? 0,
+        skipAfter: (j['skipAfter'] as num?)?.toInt() ?? 0,
+        startAt: (j['startAt'] as num?)?.toInt() ?? 0,
+        endAt: (j['endAt'] as num?)?.toInt() ?? 0,
+        active: j['active'] != false,
       );
 }
 
