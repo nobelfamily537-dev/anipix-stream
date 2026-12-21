@@ -2330,6 +2330,7 @@ class _AdsTabState extends State<_AdsTab> with AutomaticKeepAliveClientMixin {
     final purchased = TextEditingController(
         text: (src?['impressionsPurchased'] ?? src?['views'] ?? 5000).toString());
     final budget = TextEditingController(text: (src?['budget'] ?? src?['amount'] ?? 0).toString());
+    /* admin-added ads are free — no budget field */
     String type = ['banner', 'rewarded', 'video'].contains((src?['type'] ?? '').toString())
         ? (src?['type'] ?? 'banner').toString()
         : 'banner';
@@ -2400,7 +2401,6 @@ class _AdsTabState extends State<_AdsTab> with AutomaticKeepAliveClientMixin {
                 _tf('Click link', link, hint: 'https://…'),
                 _tf('Button text', cta),
                 _tf('Impressions purchased', purchased, number: true),
-                _tf('Budget ₹', budget, number: true),
                 const SizedBox(height: 8),
                 SizedBox(
                   height: 44,
