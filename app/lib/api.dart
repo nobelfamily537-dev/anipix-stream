@@ -24,7 +24,7 @@ const String kShareText =
     '💬 Join our Telegram: https://t.me/Anipix_stream';
 
 /// Shown in the app so you can tell which build is installed.
-const String kAppVersion = '5.3.0';
+const String kAppVersion = '5.4.0';
 
 class Api {
   /// Pulls a direct mp4/m3u8 out of an embed page (UFOLOAD etc.).
@@ -78,6 +78,16 @@ class Api {
     } catch (_) {
       return [];
     }
+  }
+
+  /// Counts one impression of a direct ad.
+  static Future<void> countAdView(String id) async {
+    try {
+      await http
+          .post(Uri.parse('$kBaseUrl/api/adview'),
+              headers: {'content-type': 'application/json'}, body: jsonEncode({'id': id}))
+          .timeout(const Duration(seconds: 10));
+    } catch (_) {}
   }
 
   /// Tells the admin that an episode does not play.
