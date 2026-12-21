@@ -2335,6 +2335,7 @@ class _AdsTabState extends State<_AdsTab> with AutomaticKeepAliveClientMixin {
         ? (src?['type'] ?? 'banner').toString()
         : 'banner';
     String image = (src?['image'] ?? '').toString();
+    String slotSel = (src?['slot'] ?? 'large').toString() == 'small' ? 'small' : 'large';
     final skipCtrl = TextEditingController(
         text: (src?['skipAfter'] ?? (type == 'banner' ? 0 : 7)).toString());
     final daysCtrl = TextEditingController(
@@ -2420,6 +2421,7 @@ class _AdsTabState extends State<_AdsTab> with AutomaticKeepAliveClientMixin {
                           'name': name.text.trim(),
                           'contact': contact.text.trim(),
                           'type': type,
+                          'slot': slotSel,
                           'image': image,
                           'videoUrl': videoUrl.text.trim(),
                           'link': link.text.trim(),
