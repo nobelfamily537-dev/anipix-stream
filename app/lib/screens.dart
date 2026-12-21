@@ -61,7 +61,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final pick = live.firstWhere((a) => a.id != last, orElse: () => live.first);
     await prefs.setString('last_banner_ad', pick.id);
     if (!mounted) return;
-    setState(() => _ad = pick);
+    setState(() {
+      _ad = pick;
+      _smallAd = pick;
+    });
     Api.countAdView(pick.id);
   }
 
