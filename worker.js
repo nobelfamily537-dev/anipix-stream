@@ -253,9 +253,30 @@ function adLive(a) {
   return true;
 }
 
-async function handleAds(request, env, url) {
+async function handleAdView(request, env) {
+  let body;
+  try { body = await request.json(); } catch (e) { body = null; }
+  if (!body || !body.id) return json(JSON.stringify({ ok: false }), 400);
   const data = await readAds(env);
   const list = Array.isArray(data.advertisers) ? data.advertisers : [];
+  const i = list.findIndex((a) => a.id === body.id);
+  if (i < 0) return json(JSON.stringify({ ok: false }));
+  list[i].impressionsServed = (list[i].impressionsServed || 0) + 1;
+  data.advertisers = list;
+  try { await writeAds(env, data); } catch (e) { /* counting must never fail a play */ }
+  return json(JSON.stringify({ ok: true, served: list[i].impressionsServed }));
+}
+
+function adWindow(ad) {
+  if (ad.days && !ad.endAt) {
+    ad.endAt = (ad.startAt || Date.now()) + ad.days * 86400000;
+  }
+  return ad;
+}
+
+async function handleAds(request, env, url) {
+  const data = await readAds(env);
+  const list = (Array.isArray(data.advertisers) ? data.advertisers : []).map(adWindow);
 
   if (request.method === 'GET') {
     const key = url.searchParams.get('key') || '';
@@ -279,6 +300,12 @@ async function handleAds(request, env, url) {
       videoUrl: a.videoUrl,
       link: a.link,
       cta: a.cta || 'Visit',
+      impressionsPurchased: a.impressionsPurchased || 0,
+      impressionsServed: a.impressionsServed || 0,
+      skipAfter: a.skipAfter || 0,
+      startAt: a.startAt || 0,
+      endAt: a.endAt || 0,
+      active: a.active !== false,
     }));
     return json(JSON.stringify({
       ok: true,
@@ -928,6 +955,7 @@ export default {
       } catch (e) { /* fall through */ }
       return new Response('', { status: 404 });
     }
+    if (url.pathname === '/api/adview') return handleAdView(request, env);
     if (url.pathname === '/api/ads') return handleAds(request, env, url);
     if (url.pathname === '/api/post/delete') return handlePostDelete(request, env);
     if (url.pathname === '/api/post') return handlePosts(request, env, url);
