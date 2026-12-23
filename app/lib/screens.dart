@@ -139,6 +139,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _body(BuildContext context, LibScope scope, Library? lib) {
+    _refreshAd(); /* paused/deleted ads disappear without a restart */
     if (scope.loading && lib == null) {
       return ListView(
         padding: const EdgeInsets.only(top: 14),
@@ -917,7 +918,6 @@ class _BrowseScreenState extends State<BrowseScreen> {
 
   @override
   Widget build(BuildContext context) {
-    _refreshAd(); /* picks up pauses/deletes without a restart */
     final lib = LibScope.of(context).library;
     final all = lib?.playlists ?? const <Playlist>[];
 
