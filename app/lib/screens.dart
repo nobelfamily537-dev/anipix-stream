@@ -51,21 +51,38 @@ class _HomeScreenState extends State<HomeScreen> {
     _refreshAd();
   }
 
+  bool _adBusy = false;
+
   Future<void> _refreshAd() async {
-    final list = await Api.fetchAds();
-    if (!mounted) return;
-    final live = list.where((a) => a.isLive && !a.isVideo).toList();
-    if (live.isEmpty) return;
-    final prefs = await SharedPreferences.getInstance();
-    final last = prefs.getString('last_banner_ad') ?? '';
-    final pick = live.firstWhere((a) => a.id != last, orElse: () => live.first);
-    await prefs.setString('last_banner_ad', pick.id);
-    if (!mounted) return;
-    setState(() {
-      _ad = pick;
-      _smallAd = pick;
-    });
-    Api.countAdView(pick.id);
+    if (_adBusy) return;
+    _adBusy = true;
+    try {
+      final list = await Api.fetchAds();
+      if (!mounted) return;
+      final live = list.where((a) => a.isLive && !a.isVideo).toList();
+      if (live.isEmpty) {
+        if (_ad != null || _smallAd != null) {
+          setState(() {
+            _ad = null;
+            _smallAd = null;
+          });
+        }
+        return;
+      }
+      final prefs = await SharedPreferences.getInstance();
+      final last = prefs.getString('last_banner_ad') ?? '';
+      final pick = live.firstWhere((a) => a.id != last, orElse: () => live.first);
+      if (_ad?.id == pick.id) return; /* nothing new — no rebuild, no extra count */
+      await prefs.setString('last_banner_ad', pick.id);
+      if (!mounted) return;
+      setState(() {
+        _ad = pick;
+        _smallAd = pick;
+      });
+      Api.countAdView(pick.id);
+    } finally {
+      _adBusy = false;
+    }
   }
 
   void _oldFetchAds() {
@@ -900,6 +917,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
 
   @override
   Widget build(BuildContext context) {
+    _refreshAd(); /* picks up pauses/deletes without a restart */
     final lib = LibScope.of(context).library;
     final all = lib?.playlists ?? const <Playlist>[];
 
@@ -2072,7 +2090,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
     try {
       final list = await Api.fetchAds();
       final banners = list.where((a) => a.isLive && !a.isVideo).toList();
-      if (banners.isNotEmpty && mounted) setState(() => _playerAd = banners.first);
+      if (mounted) {
+        setState(() => _playerAd = banners.isEmpty ? null : banners.first);
+      }
       final vids = list.where((a) => a.isLive && a.isVideo).toList();
       if (vids.isEmpty || !mounted) return;
       final prefs = await SharedPreferences.getInstance();
