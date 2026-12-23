@@ -210,6 +210,25 @@ async function handleLibrary(request, env) {
 const ADS_PATH = 'ads.json';
 
 async function readAds(env) {
+  /* the GitHub API is always fresh — the raw CDN can be minutes behind,
+     which made saves, pauses and deletes look like they did nothing */
+  try {
+    const r = await fetch(`https://api.github.com/repos/${REPO}/contents/${ADS_PATH}`, {
+      headers: {
+        authorization: `Bearer ${env.GITHUB_TOKEN}`,
+        accept: 'application/vnd.github+json',
+        'user-agent': 'anipix-ads',
+      },
+    });
+    if (r.ok) {
+      const j = await r.json();
+      if (j && j.content) {
+        const txt = atob(j.content.replace(/\s/g, ''));
+        const parsed = JSON.parse(txt);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    }
+  } catch (e) { /* fall through to the CDN */ }
   try {
     const r = await fetch(`https://raw.githubusercontent.com/${REPO}/${BRANCH}/${ADS_PATH}?t=${Date.now()}`);
     if (!r.ok) return { advertisers: [], settings: {} };
