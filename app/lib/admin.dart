@@ -2048,7 +2048,7 @@ class _PostsTabState extends State<_PostsTab> with AutomaticKeepAliveClientMixin
                     children: [
                       Icon(Icons.add_photo_alternate_outlined, size: 26, color: kBrand),
                       SizedBox(height: 6),
-                      Text('Banner image — 1200×300 (one size for every slot)',
+                      Text('Banner image — 320×100 (same size everywhere)',
                           style: TextStyle(fontSize: 12, color: kMuted)),
                     ],
                   )
@@ -2393,7 +2393,7 @@ class _AdsTabState extends State<_AdsTab> with AutomaticKeepAliveClientMixin {
                     ),
                     alignment: Alignment.center,
                     child: image.isEmpty
-                        ? const Text('Banner image — 1200×300 (one size for every slot)', style: TextStyle(fontSize: 12, color: kMuted))
+                        ? const Text('Banner image — 320×100 (same size everywhere)', style: TextStyle(fontSize: 12, color: kMuted))
                         : null,
                   ),
                 ),
