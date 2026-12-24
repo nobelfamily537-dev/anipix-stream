@@ -507,14 +507,14 @@ class AdBanner extends StatelessWidget {
         ),
         child: Stack(
           children: [
-            /* small strip = fixed height and cropped; large = whole image */
+            /* one size everywhere: the whole 320x100 banner, never cropped */
             SizedBox(
               width: double.infinity,
-              height: small ? 64 : null,
+              height: 100,
               child: AppImage(
                 src: ad.image,
-                fit: small ? BoxFit.cover : BoxFit.contain,
-                cacheWidth: small ? 800 : 1200,
+                fit: BoxFit.contain,
+                cacheWidth: 1200,
               ),
             ),
             Positioned(
