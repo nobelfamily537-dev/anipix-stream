@@ -899,28 +899,41 @@ class _Row extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    /* two rows, scrolling sideways */
+    /* same poster size as before, stacked two high per column */
     const cardW = 118.0;
-    const cardH = 248.0;
+    final cols = (items.length + 1) ~/ 2;
     return SizedBox(
-      height: cardH * 2 + 12,
-      child: GridView.builder(
+      height: 506,
+      child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 14),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 12,
-          childAspectRatio: cardW / cardH,
-        ),
-        itemCount: items.length,
-        itemBuilder: (context, i) => PosterCard(
-          playlist: items[i],
-          width: cardW,
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => PlaylistScreen(playlistId: items[i].id)),
-          ),
-        ),
+        itemCount: cols,
+        separatorBuilder: (_, __) => const SizedBox(width: 10),
+        itemBuilder: (context, c) {
+          final a = items[c * 2];
+          final b = (c * 2 + 1) < items.length ? items[c * 2 + 1] : null;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              PosterCard(
+                playlist: a,
+                width: cardW,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => PlaylistScreen(playlistId: a.id)),
+                ),
+              ),
+              const SizedBox(height: 10),
+              if (b != null)
+                PosterCard(
+                  playlist: b,
+                  width: cardW,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => PlaylistScreen(playlistId: b.id)),
+                  ),
+                ),
+            ],
+          );
+        },
       ),
     );
   }
