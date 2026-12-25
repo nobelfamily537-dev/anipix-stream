@@ -941,6 +941,8 @@ class _EpisodesTabState extends State<_EpisodesTab> with AutomaticKeepAliveClien
   final _w720 = TextEditingController();
   final _d480 = TextEditingController();
   final _d720 = TextEditingController();
+  final _extraText = TextEditingController();
+  final _extraLink = TextEditingController();
 
   List<UfoAccount> _accounts = [];
   int _accIdx = 0;
@@ -981,6 +983,8 @@ class _EpisodesTabState extends State<_EpisodesTab> with AutomaticKeepAliveClien
     _w720.dispose();
     _d480.dispose();
     _d720.dispose();
+    _extraText.dispose();
+    _extraLink.dispose();
     super.dispose();
   }
 
@@ -1090,6 +1094,8 @@ class _EpisodesTabState extends State<_EpisodesTab> with AutomaticKeepAliveClien
     _w720.text = '';
     _d480.text = '';
     _d720.text = '';
+    _extraText.text = '';
+    _extraLink.text = '';
     for (final src in found.sources) {
       if (src.q.startsWith('480')) _w480.text = src.url;
       if (src.q.startsWith('720')) _w720.text = src.url;
@@ -1244,6 +1250,8 @@ class _EpisodesTabState extends State<_EpisodesTab> with AutomaticKeepAliveClien
       'at': DateTime.now().millisecondsSinceEpoch,
       'sources': sources,
       'downloads': downloads,
+      'extraText': _extraText.text.trim(),
+      'extraLink': _extraLink.text.trim(),
     };
 
     widget.onPublish((raw) {
