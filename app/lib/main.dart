@@ -363,7 +363,15 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                       opacity: _logoFade.value,
                       child: Transform.scale(
                         scale: _scale.value,
-                        child: Image.asset('assets/logo.png', width: 152, height: 152),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(30),
+                          child: Image.asset(
+                            'assets/logo.png',
+                            width: 152,
+                            height: 152,
+                            fit: BoxFit.contain,
+                          ),
+                        ),
                       ),
                     ),
                   ],
