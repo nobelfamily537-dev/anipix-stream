@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:convert';
 import 'dart:ui' as ui;
 import 'dart:io';
@@ -59,8 +60,9 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Moves to the next live banner (every 2 minutes).
   void _nextAd() {
     if (_liveAds.length < 2) return;
-    final i = _liveAds.indexWhere((a) => a.id == _ad?.id);
-    final next = _liveAds[(i + 1) % _liveAds.length];
+    final pool = _liveAds.where((a) => a.id != _ad?.id).toList();
+    if (pool.isEmpty) return;
+    final next = pool[Random().nextInt(pool.length)];
     if (!mounted || next.id == _ad?.id) return;
     setState(() {
       _ad = next;
@@ -86,10 +88,13 @@ class _HomeScreenState extends State<HomeScreen> {
         }
         return;
       }
+      /* keep the ad that is already on screen while it is still live */
+      if (_ad != null && live.any((a) => a.id == _ad!.id)) return;
+
       final prefs = await SharedPreferences.getInstance();
       final last = prefs.getString('last_banner_ad') ?? '';
-      final pick = live.firstWhere((a) => a.id != last, orElse: () => live.first);
-      if (_ad?.id == pick.id) return; /* nothing new — no rebuild, no extra count */
+      final pool = live.where((a) => a.id != last).toList();
+      final pick = pool.isEmpty ? live.first : pool[Random().nextInt(pool.length)];
       await prefs.setString('last_banner_ad', pick.id);
       if (!mounted) return;
       setState(() {
@@ -2534,6 +2539,26 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     ),
                   ],
                 ),
+                if (ep.extraText.trim().isNotEmpty && ep.extraLink.trim().isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  GestureDetector(
+                    onTap: () => launchUrl(Uri.parse(ep.extraLink.trim()),
+                        mode: LaunchMode.externalApplication),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(color: kBrand.withOpacity(0.75), width: 1.5),
+                        color: kBrand.withOpacity(0.08),
+                      ),
+                      child: Text(ep.extraText.trim(),
+                          style: const TextStyle(
+                              fontSize: 12.5, fontWeight: FontWeight.w900, color: kBrand)),
+                    ),
+                  ),
+                ],
                 if (ep.downloads.isNotEmpty) ...[
                   const SizedBox(height: 18),
                   const Text('Download', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
