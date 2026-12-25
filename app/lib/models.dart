@@ -21,6 +21,8 @@ class Episode {
   final int n;
   final List<EpSource> sources;
   final List<EpSource> downloads;
+  final String extraText;
+  final String extraLink;
 
   const Episode({
     required this.id,
@@ -30,6 +32,8 @@ class Episode {
     required this.n,
     required this.sources,
     required this.downloads,
+    this.extraText = '',
+    this.extraLink = '',
   });
 
   factory Episode.fromJson(Map<String, dynamic> j) => Episode(
@@ -43,6 +47,8 @@ class Episode {
             .map((e) => EpSource.fromJson(Map<String, dynamic>.from(e)))
             .where((s) => s.url.isNotEmpty)
             .toList(),
+        extraText: (j['extraText'] ?? '').toString(),
+        extraLink: (j['extraLink'] ?? '').toString(),
         downloads: ((j['downloads'] as List?) ?? const [])
             .whereType<Map>()
             .map((e) => EpSource.fromJson(Map<String, dynamic>.from(e)))
