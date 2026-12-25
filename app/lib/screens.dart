@@ -41,6 +41,7 @@ class _HomeScreenState extends State<HomeScreen> {
   AdItem? _smallAd;
   Timer? _adRotate;
   List<AdItem> _liveAds = [];
+  int _adSeed = 0;
   DateTime _adAt = DateTime.now();
   bool _adCounted = false;
   List<Playlist> _trending = [];
@@ -59,6 +60,12 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _adBusy = false;
 
   /// Moves to the next live banner (every 2 minutes).
+  /// Each banner slot shows a different live ad.
+  AdItem? _adAt(int slot) {
+    if (_liveAds.isEmpty) return null;
+    return _liveAds[(_adSeed + slot) % _liveAds.length];
+  }
+
   void _maybeRotate() {
     if (DateTime.now().difference(_adAt).inSeconds < 120) return;
     _nextAd();
@@ -67,15 +74,11 @@ class _HomeScreenState extends State<HomeScreen> {
   void _nextAd() {
     _adAt = DateTime.now();
     if (_liveAds.length < 2) return;
-    final pool = _liveAds.where((a) => a.id != _ad?.id).toList();
-    if (pool.isEmpty) return;
-    final next = pool[Random().nextInt(pool.length)];
-    if (!mounted || next.id == _ad?.id) return;
+    if (!mounted) return;
     setState(() {
-      _ad = next;
-      _smallAd = next;
+      _adSeed = (_adSeed + 1) % _liveAds.length;
     });
-    Api.countAdView(next.id);
+    Api.countAdView(_liveAds[_adSeed].id);
   }
 
   Future<void> _refreshAd() async {
@@ -370,7 +373,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
           ),
         const SizedBox(height: 10),
-        if (_ad != null) AdBanner(ad: _ad!),
+        if (_adAt(0) != null) AdBanner(ad: _adAt(0)!),
         if (!layout.heroEnabled)
           const SizedBox.shrink()
         else
@@ -440,7 +443,7 @@ class _HomeScreenState extends State<HomeScreen> {
         if (_trending.isNotEmpty) ...[
           SectionTitle('Trending this week', trailing: _SeeAll()),
           _Row(items: _trending.take(10).toList(), library: lib),
-          if (_smallAd != null) AdBanner(ad: _smallAd!, small: true),
+          if (_adAt(1) != null) AdBanner(ad: _adAt(1)!, small: true),
         ],
 
         /* admin-controlled rows */
@@ -451,7 +454,8 @@ class _HomeScreenState extends State<HomeScreen> {
           return <Widget>[
             SectionTitle(sec.title, trailing: _SeeAll()),
             _Row(items: take, library: lib),
-            if (_smallAd != null) AdBanner(ad: _smallAd!, small: true),
+            if (_adAt(2 + layout.sections.indexOf(sec)) != null)
+              AdBanner(ad: _adAt(2 + layout.sections.indexOf(sec))!, small: true),
           ];
         }),
 
