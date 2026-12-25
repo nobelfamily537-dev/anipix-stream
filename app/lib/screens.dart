@@ -41,6 +41,7 @@ class _HomeScreenState extends State<HomeScreen> {
   AdItem? _smallAd;
   Timer? _adRotate;
   List<AdItem> _liveAds = [];
+  DateTime _adAt = DateTime.now();
   bool _adCounted = false;
   List<Playlist> _trending = [];
 
@@ -58,7 +59,13 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _adBusy = false;
 
   /// Moves to the next live banner (every 2 minutes).
+  void _maybeRotate() {
+    if (DateTime.now().difference(_adAt).inSeconds < 120) return;
+    _nextAd();
+  }
+
   void _nextAd() {
+    _adAt = DateTime.now();
     if (_liveAds.length < 2) return;
     final pool = _liveAds.where((a) => a.id != _ad?.id).toList();
     if (pool.isEmpty) return;
@@ -97,6 +104,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final pick = pool.isEmpty ? live.first : pool[Random().nextInt(pool.length)];
       await prefs.setString('last_banner_ad', pick.id);
       if (!mounted) return;
+      _adAt = DateTime.now();
       setState(() {
         _ad = pick;
         _smallAd = pick;
@@ -162,6 +170,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _body(BuildContext context, LibScope scope, Library? lib) {
     _refreshAd(); /* paused/deleted ads disappear without a restart */
+    _maybeRotate(); /* a new banner every 2 minutes */
     if (scope.loading && lib == null) {
       return ListView(
         padding: const EdgeInsets.only(top: 14),
