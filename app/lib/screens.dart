@@ -61,7 +61,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// Moves to the next live banner (every 2 minutes).
   /// Each banner slot shows a different live ad.
-  AdItem? _adAt(int slot) {
+  AdItem? _adFor(int slot) {
     if (_liveAds.isEmpty) return null;
     return _liveAds[(_adSeed + slot) % _liveAds.length];
   }
@@ -373,7 +373,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
           ),
         const SizedBox(height: 10),
-        if (_adAt(0) != null) AdBanner(ad: _adAt(0)!),
+        if (_adFor(0) != null) AdBanner(ad: _adFor(0)!),
         if (!layout.heroEnabled)
           const SizedBox.shrink()
         else
@@ -443,7 +443,7 @@ class _HomeScreenState extends State<HomeScreen> {
         if (_trending.isNotEmpty) ...[
           SectionTitle('Trending this week', trailing: _SeeAll()),
           _Row(items: _trending.take(10).toList(), library: lib),
-          if (_adAt(1) != null) AdBanner(ad: _adAt(1)!, small: true),
+          if (_adFor(1) != null) AdBanner(ad: _adFor(1)!, small: true),
         ],
 
         /* admin-controlled rows */
@@ -454,8 +454,8 @@ class _HomeScreenState extends State<HomeScreen> {
           return <Widget>[
             SectionTitle(sec.title, trailing: _SeeAll()),
             _Row(items: take, library: lib),
-            if (_adAt(2 + layout.sections.indexOf(sec)) != null)
-              AdBanner(ad: _adAt(2 + layout.sections.indexOf(sec))!, small: true),
+            if (_adFor(2 + layout.sections.indexOf(sec)) != null)
+              AdBanner(ad: _adFor(2 + layout.sections.indexOf(sec))!, small: true),
           ];
         }),
 
