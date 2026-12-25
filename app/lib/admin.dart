@@ -1567,6 +1567,16 @@ class _EpisodesTabState extends State<_EpisodesTab> with AutomaticKeepAliveClien
         const SizedBox(height: 10),
         _linkField('720p download link', _d720, 'https://…720p.mp4'),
 
+        const SizedBox(height: 16),
+        const Text('Extra info (optional)',
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        const Text('Episode page par ek button banega — jaise "Manga padho" ya "Review dekho".',
+            style: TextStyle(fontSize: 10.5, color: kMuted, height: 1.4)),
+        const SizedBox(height: 8),
+        _linkField('Button text', _extraText, 'Manga padho →'),
+        _linkField('Link', _extraLink, 'https://…'),
+
         const SizedBox(height: 18),
         SizedBox(
           height: 46,
