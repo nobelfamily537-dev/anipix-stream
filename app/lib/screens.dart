@@ -42,6 +42,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Timer? _adRotate;
   List<AdItem> _liveAds = [];
   int _adSeed = 0;
+  final Set<String> _counted = <String>{};
   DateTime _adAt = DateTime.now();
   bool _adCounted = false;
   List<Playlist> _trending = [];
@@ -71,6 +72,15 @@ class _HomeScreenState extends State<HomeScreen> {
     _nextAd();
   }
 
+  /// One impression for every ad that is visible right now (once per session).
+  void _countShown() {
+    for (var slot = 0; slot < 4; slot++) {
+      final ad = _adFor(slot);
+      if (ad == null) continue;
+      if (_counted.add(ad.id)) Api.countAdView(ad.id);
+    }
+  }
+
   void _nextAd() {
     _adAt = DateTime.now();
     if (_liveAds.length < 2) return;
@@ -78,7 +88,7 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _adSeed = (_adSeed + 1) % _liveAds.length;
     });
-    Api.countAdView(_liveAds[_adSeed].id);
+    _countShown();
   }
 
   Future<void> _refreshAd() async {
@@ -89,6 +99,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
       final live = list.where((a) => a.isLive && !a.isVideo).toList();
       _liveAds = live;
+      if (live.isNotEmpty) _countShown();
       if (live.isEmpty) {
         if (_ad != null || _smallAd != null) {
           setState(() {
@@ -112,7 +123,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _ad = pick;
         _smallAd = pick;
       });
-      Api.countAdView(pick.id);
+      _countShown();
     } finally {
       _adBusy = false;
     }
@@ -1815,6 +1826,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   VideoPlayerController? _video;
   AdItem? _adItem;          // pre-roll ad, if one is live
   AdItem? _playerAd;        // banner under the video
+  final Set<String> _playerAdCounted = <String>{};
   VideoPlayerController? _adVideo;
   bool _adDone = true;
   int _adLeft = 0;
@@ -2146,6 +2158,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
       final banners = list.where((a) => a.isLive && !a.isVideo).toList();
       if (mounted) {
         setState(() => _playerAd = banners.isEmpty ? null : banners.first);
+        if (banners.isNotEmpty && _playerAdCounted.add(banners.first.id)) {
+          Api.countAdView(banners.first.id);
+        }
       }
       final vids = list.where((a) => a.isLive && a.isVideo).toList();
       if (vids.isEmpty || !mounted) return;
