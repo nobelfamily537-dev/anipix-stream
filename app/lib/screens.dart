@@ -74,11 +74,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// One impression for every ad that is visible right now (once per session).
   void _countShown() {
+    final fresh = <String>[];
     for (var slot = 0; slot < 4; slot++) {
       final ad = _adFor(slot);
       if (ad == null) continue;
-      if (_counted.add(ad.id)) Api.countAdView(ad.id);
+      if (_counted.add(ad.id)) fresh.add(ad.id);
     }
+    if (fresh.isNotEmpty) Api.countAdViews(fresh);
   }
 
   void _nextAd() {
