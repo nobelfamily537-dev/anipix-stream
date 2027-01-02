@@ -24,7 +24,7 @@ const String kShareText =
     '💬 Join our Telegram: https://t.me/Anipix_stream';
 
 /// Shown in the app so you can tell which build is installed.
-const String kAppVersion = '5.7.3';
+const String kAppVersion = '5.7.4';
 
 class Api {
   /// Pulls a direct mp4/m3u8 out of an embed page (UFOLOAD etc.).
@@ -80,15 +80,18 @@ class Api {
     }
   }
 
-  /// Counts one impression of a direct ad.
-  static Future<void> countAdView(String id) async {
+  /// Counts impressions for one or more ads in a single request.
+  static Future<void> countAdViews(List<String> ids) async {
+    if (ids.isEmpty) return;
     try {
       await http
-          .post(Uri.parse('$kBaseUrl/api/adview'),
-              headers: {'content-type': 'application/json'}, body: jsonEncode({'id': id}))
-          .timeout(const Duration(seconds: 10));
+          .post(Uri.parse('$kBaseUrl/api/adviews'),
+              headers: {'content-type': 'application/json'}, body: jsonEncode({'ids': ids}))
+          .timeout(const Duration(seconds: 12));
     } catch (_) {}
   }
+
+  static Future<void> countAdView(String id) => countAdViews([id]);
 
   /// Tells the admin that an episode does not play.
   static Future<bool> sendReport({
