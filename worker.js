@@ -245,21 +245,36 @@ async function writeAds(env, data) {
     'content-type': 'application/json',
   };
   const api = `https://api.github.com/repos/${REPO}/contents/${ADS_PATH}`;
-  let sha;
-  try {
-    const cur = await fetch(api, { headers });
-    if (cur.ok) sha = (await cur.json()).sha;
-  } catch (e) { /* ignore */ }
-  await fetch(api, {
-    method: 'PUT',
-    headers,
-    body: JSON.stringify({
-      message: 'ads: update',
-      content: toBase64(JSON.stringify(data)),
-      branch: BRANCH,
-      ...(sha ? { sha } : {}),
-    }),
-  });
+  /* a write can lose a race with another one (409) — try again with the new sha */
+  for (let attempt = 0; attempt < 4; attempt++) {
+    let sha;
+    try {
+      const cur = await fetch(api, { headers });
+      if (cur.ok) sha = (await cur.json()).sha;
+    } catch (e) { /* ignore */ }
+    const res = await fetch(api, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify({
+        message: 'ads: update',
+        content: toBase64(JSON.stringify(data)),
+        branch: BRANCH,
+        ...(sha ? { sha } : {}),
+      }),
+    });
+    if (res.ok) return true;
+    if (res.status !== 409 && res.status !== 422) return false;
+    await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
+  }
+  return false;
+}
+
+/* one read-modify-write at a time, so two views never overwrite each other */
+let adLock = Promise.resolve();
+function withAdLock(fn) {
+  const next = adLock.then(fn, fn);
+  adLock = next.then(() => {}, () => {});
+  return next;
 }
 
 function adLive(a) {
@@ -276,15 +291,27 @@ function adLive(a) {
 async function handleAdView(request, env) {
   let body;
   try { body = await request.json(); } catch (e) { body = null; }
-  if (!body || !body.id) return json(JSON.stringify({ ok: false }), 400);
-  const data = await readAds(env);
-  const list = Array.isArray(data.advertisers) ? data.advertisers : [];
-  const i = list.findIndex((a) => a.id === body.id);
-  if (i < 0) return json(JSON.stringify({ ok: false }));
-  list[i].impressionsServed = (list[i].impressionsServed || 0) + 1;
-  data.advertisers = list;
-  try { await writeAds(env, data); } catch (e) { /* counting must never fail a play */ }
-  return json(JSON.stringify({ ok: true, served: list[i].impressionsServed }));
+  const ids = [];
+  if (body && Array.isArray(body.ids)) ids.push(...body.ids.map(String));
+  if (body && body.id) ids.push(String(body.id));
+  if (!ids.length) return json(JSON.stringify({ ok: false }), 400);
+
+  return withAdLock(async () => {
+    const data = await readAds(env);
+    const list = Array.isArray(data.advertisers) ? data.advertisers : [];
+    let changed = 0;
+    for (const id of ids) {
+      const i = list.findIndex((a) => a.id === id);
+      if (i < 0) continue;
+      list[i].impressionsServed = (list[i].impressionsServed || 0) + 1;
+      changed++;
+    }
+    if (changed) {
+      data.advertisers = list;
+      try { await writeAds(env, data); } catch (e) { /* counting must never fail a play */ }
+    }
+    return json(JSON.stringify({ ok: true, counted: changed }));
+  });
 }
 
 function adWindow(ad) {
@@ -983,7 +1010,7 @@ export default {
       } catch (e) { /* fall through */ }
       return new Response('', { status: 404 });
     }
-    if (url.pathname === '/api/adview') return handleAdView(request, env);
+    if (url.pathname === '/api/adview' || url.pathname === '/api/adviews') return handleAdView(request, env);
     if (url.pathname === '/api/ads') return handleAds(request, env, url);
     if (url.pathname === '/api/post/delete') return handlePostDelete(request, env);
     if (url.pathname === '/api/post') return handlePosts(request, env, url);
